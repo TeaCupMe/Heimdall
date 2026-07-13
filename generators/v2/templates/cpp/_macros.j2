@@ -1,17 +1,27 @@
-{% macro emit_serialize_fields(fields, access_prefix) %}
+{% macro emit_serialize_fields(fields) %}
 {% for field in fields %}
-{% set access = access_prefix ~ "->" ~ field.name %}
-{% for line in field.type.c_serialize(access, "ptr") %}
+{% for line in field.type.cpp_serialize(field.name, "ptr") %}
     {{ line }}
 {% endfor %}
 {% endfor %}
 {% endmacro %}
 
-{% macro emit_deserialize_fields(fields, access_prefix) %}
+{% macro emit_deserialize_fields(fields) %}
 {% for field in fields %}
-{% set access = access_prefix ~ "->" ~ field.name %}
-{% for line in field.type.c_deserialize("ptr", access) %}
+{% for line in field.type.cpp_deserialize("ptr", field.name) %}
     {{ line }}
 {% endfor %}
 {% endfor %}
+{% endmacro %}
+
+{% macro struct_with_methods(name, fields, wire_size) %}
+struct {{ name }} {
+{% for field in fields %}
+    {{ field.type.cpp_member_decl(field.name) }}
+{% endfor %}
+
+    static constexpr size_t WIRE_SIZE = {{ wire_size }};
+    uint8_t serialize(uint8_t* buf) const;
+    void deserialize(const uint8_t* buf);
+};
 {% endmacro %}

@@ -10,47 +10,28 @@
 
 namespace hm::{{ model.module_name }}::types {
 
+{% from '_macros.j2' import struct_with_methods %}
+
 {% for cmd in model.commands %}
-#define {{ cmd.name.upper() }}_CODE {{ cmd.code }}
+inline constexpr uint8_t {{ cmd.name.upper() }}_CODE = {{ cmd.code }};
 {% endfor %}
 
 {% for telem in model.telemetry %}
-typedef struct {
-{% for field in telem.fields %}
-    {{ field.type.c_member_decl(field.name) }}
-{% endfor %}
-} Telemetry{{ telem.name }};
+{{ struct_with_methods("Telemetry" ~ telem.name, telem.fields, telem.wire_size) }}
 
 {% endfor %}
 {% for cmd in model.commands if cmd.params %}
-typedef struct {
-{% for field in cmd.params %}
-    {{ field.type.c_member_decl(field.name) }}
-{% endfor %}
-} {{ cmd.name }}Params;
+{{ struct_with_methods(cmd.name ~ "Params", cmd.params, cmd.params_wire_size) }}
 
 {% endfor %}
 {% for cmd in model.commands if cmd.response and not cmd.is_telemetry_get %}
-typedef struct {
-{% for field in cmd.response %}
-    {{ field.type.c_member_decl(field.name) }}
-{% endfor %}
-} {{ cmd.name }}Response;
+{{ struct_with_methods(cmd.name ~ "Response", cmd.response, cmd.response_wire_size) }}
 
 {% endfor %}
 {% for cmd in model.commands if cmd.is_telemetry_get %}
-typedef Telemetry{{ cmd.telemetry_name }} {{ cmd.name }}Response;
+using {{ cmd.name }}Response = Telemetry{{ cmd.telemetry_name }};
 
 {% endfor %}
-{% for cmd in model.commands if cmd.params %}
-uint8_t serialize_{{ cmd.name }}Params(const {{ cmd.name }}Params* value, uint8_t* buf);
-void deserialize_{{ cmd.name }}Params(const uint8_t* buf, {{ cmd.name }}Params* value);
-{% endfor %}
-{% for cmd in model.commands if cmd.response %}
-uint8_t serialize_{{ cmd.name }}Response(const {{ cmd.name }}Response* value, uint8_t* buf);
-void deserialize_{{ cmd.name }}Response(const uint8_t* buf, {{ cmd.name }}Response* value);
-{% endfor %}
-
 uint8_t serialize_command_params(uint8_t cmd_code, const void* params, uint8_t* buf);
 void deserialize_command_params(uint8_t cmd_code, const uint8_t* buf, void* params);
 uint8_t serialize_command_response(uint8_t cmd_code, const void* response, uint8_t* buf);

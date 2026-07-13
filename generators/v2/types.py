@@ -85,6 +85,15 @@ class Type(ABC):
     def c_deserialize(self, buf_ptr: str, access: str) -> list[str]:
         ...
 
+    def cpp_member_decl(self, field_name: str) -> str:
+        return self.c_member_decl(field_name)
+
+    def cpp_serialize(self, access: str, buf_ptr: str) -> list[str]:
+        return self.c_serialize(access, buf_ptr)
+
+    def cpp_deserialize(self, buf_ptr: str, access: str) -> list[str]:
+        return self.c_deserialize(buf_ptr, access)
+
     @abstractmethod
     def py_annotation(self) -> str:
         ...
@@ -179,6 +188,17 @@ class StructType(Type):
         lines.append(f"}} {self.name};")
         return "\n".join(lines)
 
+    def cpp_struct_block(self) -> str:
+        lines = [f"struct {self.name} {{"]
+        for fld in self.fields:
+            lines.append(f"    {fld.type.cpp_member_decl(fld.name)}")
+        lines.append("")
+        lines.append(f"    static constexpr size_t WIRE_SIZE = {self.size()};")
+        lines.append("    uint8_t serialize(uint8_t* buf) const;")
+        lines.append("    void deserialize(const uint8_t* buf);")
+        lines.append("};")
+        return "\n".join(lines)
+
     def c_serialize(self, access: str, buf_ptr: str) -> list[str]:
         return [
             f"{buf_ptr} += serialize_{self.name}(&{access}, {buf_ptr});",
@@ -188,6 +208,17 @@ class StructType(Type):
         return [
             f"deserialize_{self.name}({buf_ptr}, &{access});",
             f"{buf_ptr} += {self.size()};",
+        ]
+
+    def cpp_serialize(self, access: str, buf_ptr: str) -> list[str]:
+        return [
+            f"{buf_ptr} += {access}.serialize({buf_ptr});",
+        ]
+
+    def cpp_deserialize(self, buf_ptr: str, access: str) -> list[str]:
+        return [
+            f"{access}.deserialize({buf_ptr});",
+            f"{buf_ptr} += {self.name}::WIRE_SIZE;",
         ]
 
     def py_annotation(self) -> str:
@@ -227,21 +258,49 @@ class ArrayType(Type):
             return f"{self.base.c_type_name()} {field_name}[{self.length}];"
         raise TypeError(f"Array '{self.name}' supports only primitive base types")
 
+    def cpp_member_decl(self, field_name: str) -> str:
+        return f"{self.name} {field_name};"
+
     def c_typedef_block(self) -> str:
         if not isinstance(self.base, PrimitiveType):
             raise TypeError(f"Array '{self.name}' supports only primitive base types")
         return f"typedef {self.base.c_type_name()} {self.name}[{self.length}];"
 
+    def cpp_struct_block(self) -> str:
+        if not isinstance(self.base, PrimitiveType):
+            raise TypeError(f"Array '{self.name}' supports only primitive base types")
+        return "\n".join([
+            f"struct {self.name} {{",
+            f"    {self.base.c_type_name()} data[{self.length}];",
+            "",
+            f"    static constexpr size_t LENGTH = {self.length};",
+            f"    static constexpr size_t WIRE_SIZE = {self.size()};",
+            "    uint8_t serialize(uint8_t* buf) const;",
+            "    void deserialize(const uint8_t* buf);",
+            "};",
+        ])
+
     def c_serialize(self, access: str, buf_ptr: str) -> list[str]:
         return [
-            f"memcpy({buf_ptr}, {access}, {self.length});",
-            f"{buf_ptr} += {self.length};",
+            f"memcpy({buf_ptr}, {access}, {self.size()});",
+            f"{buf_ptr} += {self.size()};",
         ]
 
     def c_deserialize(self, buf_ptr: str, access: str) -> list[str]:
         return [
-            f"memcpy({access}, {buf_ptr}, {self.length});",
-            f"{buf_ptr} += {self.length};",
+            f"memcpy({access}, {buf_ptr}, {self.size()});",
+            f"{buf_ptr} += {self.size()};",
+        ]
+
+    def cpp_serialize(self, access: str, buf_ptr: str) -> list[str]:
+        return [
+            f"{buf_ptr} += {access}.serialize({buf_ptr});",
+        ]
+
+    def cpp_deserialize(self, buf_ptr: str, access: str) -> list[str]:
+        return [
+            f"{access}.deserialize({buf_ptr});",
+            f"{buf_ptr} += {self.name}::WIRE_SIZE;",
         ]
 
     def py_annotation(self) -> str:

@@ -125,6 +125,13 @@ class GenerationTests(unittest.TestCase):
         self.assertTrue(os.path.exists("generated/v2/cpp/test_stnd.h"))
         self.assertTrue(os.path.exists("generated/v2/cpp/test_stnd.cpp"))
 
+        with open("generated/v2/cpp/types.h", encoding="utf-8") as file:
+            types_header = file.read()
+        self.assertIn("uint8_t serialize(uint8_t* buf) const;", types_header)
+        self.assertIn("void deserialize(const uint8_t* buf);", types_header)
+        self.assertIn("struct Version {", types_header)
+        self.assertIn("struct ByteArray64 {", types_header)
+
 
 if __name__ == "__main__":
     unittest.main()

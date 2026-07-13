@@ -24,6 +24,14 @@ class ResolvedCommand:
             return f"Telemetry{self.telemetry_name}"
         return None
 
+    @property
+    def params_wire_size(self) -> int:
+        return sum(fld.type.size() for fld in self.params)
+
+    @property
+    def response_wire_size(self) -> int:
+        return sum(fld.type.size() for fld in self.response)
+
 
 @dataclass
 class ResolvedTelemetry:
@@ -31,6 +39,10 @@ class ResolvedTelemetry:
     description: str
     fields: list[ResolvedField] = field(default_factory=list)
     get_command_name: str = ""
+
+    @property
+    def wire_size(self) -> int:
+        return sum(fld.type.size() for fld in self.fields)
 
 
 @dataclass
