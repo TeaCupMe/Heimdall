@@ -1,0 +1,56 @@
+"""
+Автоматически сгенерированные типы протокола v{{ model.protocol_version }}.
+Модуль: {{ model.module_name }} {{ model.module_version }}
+Не редактируйте вручную.
+"""
+from __future__ import annotations
+
+import struct
+from dataclasses import dataclass
+from typing import List
+
+{% for typ in model.registry.named_types() %}
+{% if typ.__class__.__name__ == 'StructType' %}
+@dataclass
+class {{ typ.name }}:
+    WIRE_SIZE = {{ typ.size() }}
+{% for fld in typ.fields %}
+    {{ fld.name }}: {{ fld.type.py_annotation() }}
+{% endfor %}
+
+    def to_bytes(self) -> bytes:
+        return b"".join([
+{% for fld in typ.fields %}
+            {{ fld.type.py_serialize("self." + fld.name) }},
+{% endfor %}
+        ])
+
+    @classmethod
+    def from_bytes(cls, data: bytes, offset: int = 0) -> "{{ typ.name }}":
+{% for fld in typ.fields %}
+{% for line in fld.type.py_deserialize("data", "offset", fld.name) %}
+        {{ line }}
+{% endfor %}
+{% endfor %}
+        return cls({% for fld in typ.fields %}{{ fld.name }}={{ fld.name }}{% if not loop.last %}, {% endif %}{% endfor %})
+
+{% elif typ.__class__.__name__ == 'ArrayType' %}
+class {{ typ.name }}:
+    LENGTH = {{ typ.length }}
+    WIRE_SIZE = {{ typ.length }}
+
+    @staticmethod
+    def pack(values: bytes | bytearray | List[int]) -> bytes:
+        if len(values) != {{ typ.length }}:
+            raise ValueError(f"{{ typ.name }} expects {{ typ.length }} bytes, got {len(values)}")
+        return struct.pack("<{{ 'B' * typ.length }}", *values)
+
+    @staticmethod
+    def unpack(data: bytes, offset: int = 0) -> bytes:
+        end = offset + {{ typ.length }}
+        if end > len(data):
+            raise ValueError("Not enough data for {{ typ.name }}")
+        return data[offset:end]
+
+{% endif %}
+{% endfor %}

@@ -1,0 +1,211 @@
+# Протокол общения ПК ↔ Тестовый стенд
+
+protocol_version: 2.0
+
+module:
+    name: test_stnd
+    version: 1.0
+
+types:
+  - name: Version
+    kind: struct
+    fields:
+      - { name: major, type: uint8_t }
+      - { name: minor, type: uint8_t }
+      - { name: patch, type: uint8_t }
+
+  - name: ByteArray8
+    kind: array
+    base: uint8_t
+    len: 8
+
+  - name: ByteArray16
+    kind: array
+    base: uint8_t
+    len: 16
+
+  - name: ByteArray64
+    kind: array
+    base: uint8_t
+    len: 64
+
+telemetry:
+  - name: Version
+    description: "Версия прошивки стенда"
+    fields:
+      - { name: version, type: Version, description: "Версия прошивки стенда" }
+
+  - name: Status
+    description: "Статус тестируемого устройства"
+    fields:
+      - { name: isPresent, type: bool, description: "Присутствует ли тестируемое устройство" }
+      - { name: jigId, type: uint64_t, description: "ID оснастки" }
+
+commands:
+  - name: Reset
+    description: "Перезагрузка стенда"
+
+  - name: GpioInitOutput
+    description: "Инициализация пина как output"
+    params:
+      - { name: pin, type: uint8_t, description: "Номер пина (1-40)" }
+      - { name: initial_state, type: bool, description: "Начальное состояние (0/1)" }
+      - { name: open_drain, type: bool, description: "0 - push-pull, 1 - open-drain" }
+
+  - name: GpioInitInput
+    description: "Инициализация пина как input"
+    params:
+      - { name: pin, type: uint8_t }
+      - { name: pull, type: uint8_t, description: "0 - no pull, 1 - pull-up, 2 - pull-down" }
+
+  - name: GpioSet
+    description: "Установка состояния пина"
+    params:
+      - { name: pin, type: uint8_t }
+      - { name: value, type: bool }
+
+  - name: GpioRead
+    description: "Чтение состояния пина"
+    params:
+      - { name: pin, type: uint8_t }
+    response:
+      - { name: value, type: bool, description: "Состояние пина" }
+
+  - name: GpioDeinit
+    description: "Деинициализация пина (возврат в состояние по умолчанию)"
+    params:
+      - { name: pin, type: uint8_t }
+
+  - name: AdcRead
+    description: "Чтение напряжения на канале АЦП"
+    params:
+      - { name: channel, type: uint8_t, description: "Номер канала АЦП" }
+    response:
+      - { name: value, type: float, description: "Напряжение на канале" }
+
+  - name: EepromRead
+    description: "Чтение данных из EEPROM оснастки"
+    params:
+      - { name: address, type: uint16_t, description: "Адрес в EEPROM" }
+      - { name: len, type: uint8_t, description: "Количество байт для чтения (макс 64)" }
+    response:
+      - { name: data, type: ByteArray64, description: "Прочитанные данные" }
+
+  - name: I2cProbe
+    description: "Проверка наличия устройства на шине I2C"
+    params:
+      - { name: i2c, type: uint8_t, description: "Номер I2C" }
+      - { name: address, type: uint8_t, description: "7-битный адрес устройства" }
+    response:
+      - { name: isPresent, type: bool, description: "Присутствие устройства на шине" }
+
+  - name: I2cReadRegister
+    description: "Чтение данных из регистра устройства I2C"
+    params:
+      - { name: i2c, type: uint8_t, description: "Номер I2C" }
+      - { name: address, type: uint8_t }
+      - { name: reg, type: uint8_t, description: "Адрес регистра" }
+      - { name: len, type: uint8_t, description: "Количество байт для чтения (макс 8)" }
+    response:
+      - { name: data, type: ByteArray8, description: "Данные" }
+
+  - name: I2cWriteRegister
+    description: "Запись данных в регистр I2C"
+    params:
+      - { name: i2c, type: uint8_t, description: "Номер I2C" }
+      - { name: address, type: uint8_t }
+      - { name: reg, type: uint8_t }
+      - { name: data, type: uint8_t, description: "Данные для записи" }
+
+  - name: I2cWrite
+    description: "Отправка данных на устройство I2C без регистра"
+    params:
+      - { name: i2c, type: uint8_t, description: "Номер I2C" }
+      - { name: address, type: uint8_t }
+      - { name: data, type: uint8_t, description: "Данные для отправки" }
+
+  - name: I2cRead
+    description: "Чтение данных с устройства I2C"
+    params:
+      - { name: i2c, type: uint8_t, description: "Номер I2C" }
+      - { name: address, type: uint8_t }
+      - { name: len, type: uint8_t }
+    response:
+      - { name: data, type: ByteArray64, description: "Принятые данные" }
+
+  - name: SpiSend
+    description: "Отправка данных по SPI"
+    params:
+      - { name: spi_num, type: uint8_t, description: "Номер SPI (1,2...)" }
+      - { name: data, type: ByteArray16, description: "Данные для отправки" }
+
+  - name: SpiReceive
+    description: "Прием данных по SPI (с отправкой dummy байт)"
+    params:
+      - { name: spi_num, type: uint8_t }
+      - { name: len, type: uint8_t, description: "Количество байт для приема (макс 64)" }
+    response:
+      - { name: data, type: ByteArray64, description: "Принятые данные" }
+
+  - name: SpiExchange
+    description: "Полнодуплексный обмен по SPI (отправка и прием одновременно)"
+    params:
+      - { name: spi_num, type: uint8_t }
+      - { name: tx_data, type: ByteArray16, description: "Данные для отправки" }
+    response:
+      - { name: rx_data, type: ByteArray64, description: "Принятые данные" }
+
+  - name: UartSend
+    description: "Отправка данных по UART"
+    params:
+      - { name: uart_num, type: uint8_t, description: "Номер UART (1,2...)" }
+      - { name: data, type: ByteArray64, description: "Данные для отправки" }
+
+  - name: UartReceive
+    description: "Ожидание и прием данных по UART с таймаутом"
+    params:
+      - { name: uart_num, type: uint8_t }
+      - { name: timeout_ms, type: uint16_t, description: "Таймаут ожидания в миллисекундах" }
+      - { name: max_len, type: uint8_t, description: "Максимальное количество байт для приема" }
+    response:
+      - { name: data, type: ByteArray64, description: "Принятые данные" }
+
+  - name: InitI2c
+    description: "Инициализация модуля I2C с указанием пинов"
+    params:
+      - { name: i2c_num, type: uint8_t, description: "Номер I2C (1,2,3)" }
+      - { name: scl_pin, type: uint8_t, description: "Номер пина для SCL (например, 6 для PB6)" }
+      - { name: sda_pin, type: uint8_t, description: "Номер пина для SDA (например, 7 для PB7)" }
+      - { name: speed, type: uint32_t, description: "Частота в Гц (например, 100000)" }
+
+  - name: DeinitI2c
+    description: "Деинициализация модуля I2C"
+    params:
+      - { name: i2c_num, type: uint8_t }
+
+  - name: InitSpi
+    description: "Инициализация модуля SPI"
+    params:
+      - { name: spi_num, type: uint8_t }
+      - { name: speed, type: uint32_t, description: "Частота в Гц" }
+      - { name: mode, type: uint8_t, description: "Режим SPI (0-3)" }
+      - { name: bit_order, type: uint8_t, description: "0 - MSB first, 1 - LSB first" }
+
+  - name: DeinitSpi
+    description: "Деинициализация модуля SPI"
+    params:
+      - { name: spi_num, type: uint8_t }
+
+  - name: InitUart
+    description: "Инициализация модуля UART"
+    params:
+      - { name: uart_num, type: uint8_t }
+      - { name: baudrate, type: uint32_t, description: "Скорость в бод" }
+      - { name: parity, type: uint8_t, description: "0 - none, 1 - even, 2 - odd" }
+      - { name: stop_bits, type: uint8_t, description: "1 или 2" }
+      - { name: data_bits, type: uint8_t, description: "5-8" }
+
+  - name: DeinitUart
+    description: "Деинициализация модуля UART"
+    params:
+      - { name: uart_num, type: uint8_t }

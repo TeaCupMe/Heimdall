@@ -1,0 +1,55 @@
+/**
+ * Автоматически сгенерированная реализация типов протокола v{{ model.protocol_version }}.
+ * Не редактируйте вручную.
+ */
+#include "types.h"
+#include <string.h>
+
+{% from '_macros.j2' import emit_serialize_fields, emit_deserialize_fields %}
+
+static inline void pack_uint8(uint8_t val, uint8_t* buf) { *buf = val; }
+static inline void pack_uint16(uint16_t val, uint8_t* buf) { memcpy(buf, &val, 2); }
+static inline void pack_uint32(uint32_t val, uint8_t* buf) { memcpy(buf, &val, 4); }
+static inline void pack_uint64(uint64_t val, uint8_t* buf) { memcpy(buf, &val, 8); }
+static inline void pack_int8(int8_t val, uint8_t* buf) { *buf = (uint8_t)val; }
+static inline void pack_int16(int16_t val, uint8_t* buf) { memcpy(buf, &val, 2); }
+static inline void pack_int32(int32_t val, uint8_t* buf) { memcpy(buf, &val, 4); }
+static inline void pack_bool(bool val, uint8_t* buf) { *buf = val ? 1 : 0; }
+static inline void pack_float(float val, uint8_t* buf) { memcpy(buf, &val, 4); }
+
+static inline uint8_t unpack_uint8(const uint8_t* buf) { return *buf; }
+static inline uint16_t unpack_uint16(const uint8_t* buf) { uint16_t v; memcpy(&v, buf, 2); return v; }
+static inline uint32_t unpack_uint32(const uint8_t* buf) { uint32_t v; memcpy(&v, buf, 4); return v; }
+static inline uint64_t unpack_uint64(const uint8_t* buf) { uint64_t v; memcpy(&v, buf, 8); return v; }
+static inline int8_t unpack_int8(const uint8_t* buf) { return (int8_t)*buf; }
+static inline int16_t unpack_int16(const uint8_t* buf) { int16_t v; memcpy(&v, buf, 2); return v; }
+static inline int32_t unpack_int32(const uint8_t* buf) { int32_t v; memcpy(&v, buf, 4); return v; }
+static inline bool unpack_bool(const uint8_t* buf) { return *buf != 0; }
+static inline float unpack_float(const uint8_t* buf) { float v; memcpy(&v, buf, 4); return v; }
+
+{% for typ in model.registry.named_types() %}
+{% if typ.__class__.__name__ == 'StructType' %}
+uint8_t serialize_{{ typ.c_type_name() }}(const {{ typ.c_type_name() }}* value, uint8_t* buf) {
+    uint8_t* ptr = buf;
+{{ emit_serialize_fields(typ.fields, "value") }}
+    return (uint8_t)(ptr - buf);
+}
+
+void deserialize_{{ typ.c_type_name() }}(const uint8_t* buf, {{ typ.c_type_name() }}* value) {
+    const uint8_t* ptr = buf;
+{{ emit_deserialize_fields(typ.fields, "value") }}
+    (void)ptr;
+}
+
+{% elif typ.__class__.__name__ == 'ArrayType' %}
+uint8_t serialize_{{ typ.c_type_name() }}(const {{ typ.c_type_name() }} value, uint8_t* buf) {
+    memcpy(buf, value, {{ typ.length }});
+    return {{ typ.length }};
+}
+
+void deserialize_{{ typ.c_type_name() }}(const uint8_t* buf, {{ typ.c_type_name() }} value) {
+    memcpy(value, buf, {{ typ.length }});
+}
+
+{% endif %}
+{% endfor %}

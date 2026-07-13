@@ -1,0 +1,28 @@
+/**
+ * Автоматически сгенерированные типы протокола v{{ model.protocol_version }}.
+ * Модуль: {{ model.module_name }} {{ model.module_version }}
+ * Не редактируйте вручную.
+ */
+#ifndef {{ model.module_name.upper() }}_TYPES_H
+#define {{ model.module_name.upper() }}_TYPES_H
+
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+
+{% for typ in model.registry.named_types() %}
+{% if typ.c_typedef_block is defined %}
+{{ typ.c_typedef_block() }}
+
+{% endif %}
+{% endfor %}
+{% for typ in model.registry.named_types() %}
+uint8_t serialize_{{ typ.c_type_name() }}(const {{ typ.c_type_name() }}{% if typ.__class__.__name__ == 'ArrayType' %} value{% else %}* value{% endif %}, uint8_t* buf);
+{% if typ.__class__.__name__ == 'ArrayType' %}
+void deserialize_{{ typ.c_type_name() }}(const uint8_t* buf, {{ typ.c_type_name() }} value);
+{% else %}
+void deserialize_{{ typ.c_type_name() }}(const uint8_t* buf, {{ typ.c_type_name() }}* value);
+{% endif %}
+
+{% endfor %}
+#endif // {{ model.module_name.upper() }}_TYPES_H

@@ -1,0 +1,17 @@
+{% macro emit_serialize_fields(fields, access_prefix) %}
+{% for field in fields %}
+{% set access = access_prefix ~ "->" ~ field.name %}
+{% for line in field.type.c_serialize(access, "ptr") %}
+    {{ line }}
+{% endfor %}
+{% endfor %}
+{% endmacro %}
+
+{% macro emit_deserialize_fields(fields, access_prefix) %}
+{% for field in fields %}
+{% set access = access_prefix ~ "->" ~ field.name %}
+{% for line in field.type.c_deserialize("ptr", access) %}
+    {{ line }}
+{% endfor %}
+{% endfor %}
+{% endmacro %}

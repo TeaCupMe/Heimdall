@@ -1,0 +1,120 @@
+"""
+Автоматически сгенерированный модуль протокола v{{ model.protocol_version }}.
+Модуль: {{ model.module_name }} {{ model.module_version }}
+Не редактируйте вручную.
+"""
+from __future__ import annotations
+
+import struct
+from dataclasses import dataclass
+from typing import Any, Dict
+
+{% if model.registry.named_types() %}
+from .types import (
+{% for typ in model.registry.named_types() %}
+    {{ typ.c_type_name() }},
+{% endfor %}
+)
+{% endif %}
+
+{% for cmd in model.commands %}
+{{ cmd.name.upper() }}_CODE = {{ cmd.code }}
+{% endfor %}
+
+{% for telem in model.telemetry %}
+@dataclass
+class Telemetry{{ telem.name }}:
+{% for fld in telem.fields %}
+    {{ fld.name }}: {{ fld.type.py_annotation() }}
+{% endfor %}
+
+    def to_bytes(self) -> bytes:
+        return b"".join([
+{% for fld in telem.fields %}
+            {{ fld.type.py_serialize("self." + fld.name) }},
+{% endfor %}
+        ])
+
+    @classmethod
+    def from_bytes(cls, data: bytes, offset: int = 0) -> "Telemetry{{ telem.name }}":
+{% for fld in telem.fields %}
+{% for line in fld.type.py_deserialize("data", "offset", fld.name) %}
+        {{ line }}
+{% endfor %}
+{% endfor %}
+        return cls({% for fld in telem.fields %}{{ fld.name }}={{ fld.name }}{% if not loop.last %}, {% endif %}{% endfor %})
+
+{% endfor %}
+
+{% for cmd in model.commands if cmd.response and not cmd.is_telemetry_get %}
+@dataclass
+class {{ cmd.name }}Response:
+{% for field in cmd.response %}
+    {{ field.name }}: {{ field.type.py_annotation() }}
+{% endfor %}
+
+    def to_bytes(self) -> bytes:
+        return b"".join([
+{% for field in cmd.response %}
+            {{ field.type.py_serialize("self." + field.name) }},
+{% endfor %}
+        ])
+
+{% endfor %}
+
+{% for cmd in model.commands %}
+class {{ cmd.name }}:
+    """{{ cmd.description or cmd.name }}"""
+    CODE = {{ cmd.code }}
+
+    def __init__(self{% if cmd.params %}, {% for field in cmd.params %}{{ field.name }}: {{ field.type.py_annotation() }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}):
+{% if cmd.params %}
+{% for field in cmd.params %}
+        self.{{ field.name }} = {{ field.name }}
+{% endfor %}
+{% else %}
+        pass
+{% endif %}
+
+    def params_to_bytes(self) -> bytes:
+{% if cmd.params %}
+        return b"".join([
+{% for field in cmd.params %}
+            {{ field.type.py_serialize("self." + field.name) }},
+{% endfor %}
+        ])
+{% else %}
+        return b""
+{% endif %}
+
+{% if cmd.is_telemetry_get %}
+    @staticmethod
+    def response_from_bytes(data: bytes) -> "Telemetry{{ cmd.telemetry_name }}":
+        return Telemetry{{ cmd.telemetry_name }}.from_bytes(data)
+{% elif cmd.response %}
+    @staticmethod
+    def response_from_bytes(data: bytes) -> "{{ cmd.name }}Response":
+        offset = 0
+{% for field in cmd.response %}
+{% for line in field.type.py_deserialize("data", "offset", field.name) %}
+        {{ line }}
+{% endfor %}
+{% endfor %}
+        return {{ cmd.name }}Response({% for field in cmd.response %}{{ field.name }}={{ field.name }}{% if not loop.last %}, {% endif %}{% endfor %})
+{% endif %}
+
+{% endfor %}
+
+COMMAND_CLASSES: Dict[int, Any] = {
+{% for cmd in model.commands %}
+    {{ cmd.code }}: {{ cmd.name }},
+{% endfor %}
+}
+
+def parse_command_response(code: int, data: bytes) -> Any:
+    command = COMMAND_CLASSES.get(code)
+    if command is None:
+        raise ValueError(f"Unknown command code: {code}")
+    if not hasattr(command, "response_from_bytes"):
+        raise ValueError(f"Command {command.__name__} has no response")
+    return command.response_from_bytes(data)
