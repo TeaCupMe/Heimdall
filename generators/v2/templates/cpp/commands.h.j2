@@ -1,0 +1,50 @@
+/**
+ * Автоматически сгенерированные команды протокола v{{ model.protocol_version }}.
+ * Модуль: {{ model.module_name }} {{ model.module_version }}
+ * Не редактируйте вручную.
+ */
+#ifndef HM_{{ model.module_name.upper() }}_COMMANDS_H
+#define HM_{{ model.module_name.upper() }}_COMMANDS_H
+
+#include "types.h"
+
+namespace hm::{{ model.module_name }}::commands {
+
+{% for cmd in model.regular_commands %}
+struct {{ cmd.name }} {
+    static constexpr uint8_t CODE = {{ cmd.code }};
+{% if cmd.params %}
+
+    struct Params {
+{% for field in cmd.params %}
+        {{ field.type.cpp_qualified_member_decl(field.name) }}
+{% endfor %}
+
+        static constexpr size_t WIRE_SIZE = {{ cmd.params_wire_size }};
+        uint8_t serialize(uint8_t* buf) const;
+        void deserialize(const uint8_t* buf);
+    };
+{% endif %}
+{% if cmd.response %}
+
+    struct Response {
+{% for field in cmd.response %}
+        {{ field.type.cpp_qualified_member_decl(field.name) }}
+{% endfor %}
+
+        static constexpr size_t WIRE_SIZE = {{ cmd.response_wire_size }};
+        uint8_t serialize(uint8_t* buf) const;
+        void deserialize(const uint8_t* buf);
+    };
+{% endif %}
+};
+
+{% endfor %}
+uint8_t serialize_params(uint8_t cmd_code, const void* params, uint8_t* buf);
+void deserialize_params(uint8_t cmd_code, const uint8_t* buf, void* params);
+uint8_t serialize_response(uint8_t cmd_code, const void* response, uint8_t* buf);
+void deserialize_response(uint8_t cmd_code, const uint8_t* buf, void* response);
+
+} // namespace hm::{{ model.module_name }}::commands
+
+#endif // HM_{{ model.module_name.upper() }}_COMMANDS_H

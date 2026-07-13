@@ -88,10 +88,13 @@ class Type(ABC):
     def cpp_member_decl(self, field_name: str) -> str:
         return self.c_member_decl(field_name)
 
-    def cpp_serialize(self, access: str, buf_ptr: str) -> list[str]:
+    def cpp_qualified_member_decl(self, field_name: str) -> str:
+        return self.cpp_member_decl(field_name)
+
+    def cpp_serialize(self, access: str, buf_ptr: str, qualified: bool = False) -> list[str]:
         return self.c_serialize(access, buf_ptr)
 
-    def cpp_deserialize(self, buf_ptr: str, access: str) -> list[str]:
+    def cpp_deserialize(self, buf_ptr: str, access: str, qualified: bool = False) -> list[str]:
         return self.c_deserialize(buf_ptr, access)
 
     @abstractmethod
@@ -181,6 +184,12 @@ class StructType(Type):
     def c_member_decl(self, field_name: str) -> str:
         return f"{self.c_type_name()} {field_name};"
 
+    def cpp_member_decl(self, field_name: str) -> str:
+        return f"{self.c_type_name()} {field_name};"
+
+    def cpp_qualified_member_decl(self, field_name: str) -> str:
+        return f"types::{self.name} {field_name};"
+
     def c_typedef_block(self) -> str:
         lines = [f"typedef struct {{"]
         for fld in self.fields:
@@ -210,15 +219,16 @@ class StructType(Type):
             f"{buf_ptr} += {self.size()};",
         ]
 
-    def cpp_serialize(self, access: str, buf_ptr: str) -> list[str]:
+    def cpp_serialize(self, access: str, buf_ptr: str, qualified: bool = False) -> list[str]:
         return [
             f"{buf_ptr} += {access}.serialize({buf_ptr});",
         ]
 
-    def cpp_deserialize(self, buf_ptr: str, access: str) -> list[str]:
+    def cpp_deserialize(self, buf_ptr: str, access: str, qualified: bool = False) -> list[str]:
+        size_expr = f"types::{self.name}::WIRE_SIZE" if qualified else f"{self.name}::WIRE_SIZE"
         return [
             f"{access}.deserialize({buf_ptr});",
-            f"{buf_ptr} += {self.name}::WIRE_SIZE;",
+            f"{buf_ptr} += {size_expr};",
         ]
 
     def py_annotation(self) -> str:
@@ -261,6 +271,9 @@ class ArrayType(Type):
     def cpp_member_decl(self, field_name: str) -> str:
         return f"{self.name} {field_name};"
 
+    def cpp_qualified_member_decl(self, field_name: str) -> str:
+        return f"types::{self.name} {field_name};"
+
     def c_typedef_block(self) -> str:
         if not isinstance(self.base, PrimitiveType):
             raise TypeError(f"Array '{self.name}' supports only primitive base types")
@@ -292,15 +305,16 @@ class ArrayType(Type):
             f"{buf_ptr} += {self.size()};",
         ]
 
-    def cpp_serialize(self, access: str, buf_ptr: str) -> list[str]:
+    def cpp_serialize(self, access: str, buf_ptr: str, qualified: bool = False) -> list[str]:
         return [
             f"{buf_ptr} += {access}.serialize({buf_ptr});",
         ]
 
-    def cpp_deserialize(self, buf_ptr: str, access: str) -> list[str]:
+    def cpp_deserialize(self, buf_ptr: str, access: str, qualified: bool = False) -> list[str]:
+        size_expr = f"types::{self.name}::WIRE_SIZE" if qualified else f"{self.name}::WIRE_SIZE"
         return [
             f"{access}.deserialize({buf_ptr});",
-            f"{buf_ptr} += {self.name}::WIRE_SIZE;",
+            f"{buf_ptr} += {size_expr};",
         ]
 
     def py_annotation(self) -> str:

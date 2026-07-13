@@ -1,23 +1,27 @@
-{% macro emit_serialize_fields(fields) %}
+{% macro emit_serialize_fields(fields, qualified=false) %}
 {% for field in fields %}
-{% for line in field.type.cpp_serialize(field.name, "ptr") %}
+{% for line in field.type.cpp_serialize(field.name, "ptr", qualified) %}
     {{ line }}
 {% endfor %}
 {% endfor %}
 {% endmacro %}
 
-{% macro emit_deserialize_fields(fields) %}
+{% macro emit_deserialize_fields(fields, qualified=false) %}
 {% for field in fields %}
-{% for line in field.type.cpp_deserialize("ptr", field.name) %}
+{% for line in field.type.cpp_deserialize("ptr", field.name, qualified) %}
     {{ line }}
 {% endfor %}
 {% endfor %}
 {% endmacro %}
 
-{% macro struct_with_methods(name, fields, wire_size) %}
+{% macro struct_with_methods(name, fields, wire_size, qualified=false) %}
 struct {{ name }} {
 {% for field in fields %}
+{% if qualified %}
+    {{ field.type.cpp_qualified_member_decl(field.name) }}
+{% else %}
     {{ field.type.cpp_member_decl(field.name) }}
+{% endif %}
 {% endfor %}
 
     static constexpr size_t WIRE_SIZE = {{ wire_size }};

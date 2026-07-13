@@ -9,7 +9,7 @@
 #include "types.h"
 
 {% for cmd in model.commands %}
-#define {{ cmd.name.upper() }}_CODE {{ cmd.code }}
+#define {{ cmd.flat_name.upper() }}_CODE {{ cmd.code }}
 {% endfor %}
 
 {% for telem in model.telemetry %}
@@ -20,33 +20,33 @@ typedef struct {
 } Telemetry{{ telem.name }};
 
 {% endfor %}
-{% for cmd in model.commands if cmd.params %}
+{% for cmd in model.regular_commands if cmd.params %}
 typedef struct {
 {% for field in cmd.params %}
     {{ field.type.c_member_decl(field.name) }}
 {% endfor %}
-} {{ cmd.name }}Params;
+} {{ cmd.flat_name }}Params;
 
 {% endfor %}
-{% for cmd in model.commands if cmd.response and not cmd.is_telemetry_get %}
+{% for cmd in model.regular_commands if cmd.response %}
 typedef struct {
 {% for field in cmd.response %}
     {{ field.type.c_member_decl(field.name) }}
 {% endfor %}
-} {{ cmd.name }}Response;
+} {{ cmd.flat_name }}Response;
 
 {% endfor %}
-{% for cmd in model.commands if cmd.is_telemetry_get %}
-typedef Telemetry{{ cmd.telemetry_name }} {{ cmd.name }}Response;
+{% for cmd in model.telemetry_requests %}
+typedef Telemetry{{ cmd.telemetry_name }} {{ cmd.flat_name }}Response;
 
 {% endfor %}
-{% for cmd in model.commands if cmd.params %}
-uint8_t serialize_{{ cmd.name }}Params(const {{ cmd.name }}Params* value, uint8_t* buf);
-void deserialize_{{ cmd.name }}Params(const uint8_t* buf, {{ cmd.name }}Params* value);
+{% for cmd in model.regular_commands if cmd.params %}
+uint8_t serialize_{{ cmd.flat_name }}Params(const {{ cmd.flat_name }}Params* value, uint8_t* buf);
+void deserialize_{{ cmd.flat_name }}Params(const uint8_t* buf, {{ cmd.flat_name }}Params* value);
 {% endfor %}
 {% for cmd in model.commands if cmd.response %}
-uint8_t serialize_{{ cmd.name }}Response(const {{ cmd.name }}Response* value, uint8_t* buf);
-void deserialize_{{ cmd.name }}Response(const uint8_t* buf, {{ cmd.name }}Response* value);
+uint8_t serialize_{{ cmd.flat_name }}Response(const {{ cmd.flat_name }}Response* value, uint8_t* buf);
+void deserialize_{{ cmd.flat_name }}Response(const uint8_t* buf, {{ cmd.flat_name }}Response* value);
 {% endfor %}
 
 uint8_t serialize_command_params(uint8_t cmd_code, const void* params, uint8_t* buf);

@@ -1,0 +1,21 @@
+/**
+ * Автоматически сгенерированная телеметрия протокола v{{ model.protocol_version }}.
+ * Модуль: {{ model.module_name }} {{ model.module_version }}
+ * Не редактируйте вручную.
+ */
+#ifndef HM_{{ model.module_name.upper() }}_TELEMETRY_H
+#define HM_{{ model.module_name.upper() }}_TELEMETRY_H
+
+#include "types.h"
+
+{% from '_macros.j2' import struct_with_methods %}
+
+namespace hm::{{ model.module_name }}::telemetry {
+
+{% for telem in model.telemetry %}
+{{ struct_with_methods(telem.name, telem.fields, telem.wire_size, true) }}
+
+{% endfor %}
+} // namespace hm::{{ model.module_name }}::telemetry
+
+#endif // HM_{{ model.module_name.upper() }}_TELEMETRY_H

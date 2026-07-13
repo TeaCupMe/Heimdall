@@ -19,9 +19,8 @@ class ResolvedCommand:
 
     @property
     def response_type_name(self) -> str | None:
-        """Named response type for telemetry getters (Telemetry{Name})."""
         if self.is_telemetry_get and self.telemetry_name:
-            return f"Telemetry{self.telemetry_name}"
+            return self.telemetry_name
         return None
 
     @property
@@ -32,17 +31,27 @@ class ResolvedCommand:
     def response_wire_size(self) -> int:
         return sum(fld.type.size() for fld in self.response)
 
+    @property
+    def flat_name(self) -> str:
+        """C/Python identifier when telemetry request shares name with telemetry."""
+        if self.is_telemetry_get:
+            return f"Get{self.name}"
+        return self.name
+
 
 @dataclass
 class ResolvedTelemetry:
     name: str
     description: str
     fields: list[ResolvedField] = field(default_factory=list)
-    get_command_name: str = ""
 
     @property
     def wire_size(self) -> int:
         return sum(fld.type.size() for fld in self.fields)
+
+    @property
+    def get_command_name(self) -> str:
+        return self.name
 
 
 @dataclass
@@ -54,15 +63,19 @@ class ProtocolModel:
     commands: list[ResolvedCommand] = field(default_factory=list)
     telemetry: list[ResolvedTelemetry] = field(default_factory=list)
 
+    @property
+    def telemetry_requests(self) -> list[ResolvedCommand]:
+        return [cmd for cmd in self.commands if cmd.is_telemetry_get]
+
+    @property
+    def regular_commands(self) -> list[ResolvedCommand]:
+        return [cmd for cmd in self.commands if not cmd.is_telemetry_get]
+
 
 def _resolve_fields(registry: TypeRegistry, fields: list[dict] | None, context: str) -> list[ResolvedField]:
     if not fields:
         return []
     return [registry.resolve_field(field_def, context) for field_def in fields]
-
-
-def _telemetry_get_command_name(telemetry_name: str) -> str:
-    return f"Get{telemetry_name}"
 
 
 def build_protocol_model(protocol: dict, command_code_start: int = 0) -> ProtocolModel:
@@ -84,24 +97,23 @@ def build_protocol_model(protocol: dict, command_code_start: int = 0) -> Protoco
                 name=name,
                 description=entry.get("description", ""),
                 fields=_resolve_fields(registry, entry.get("fields"), f"telemetry.{name}"),
-                get_command_name=_telemetry_get_command_name(name),
             )
         )
 
     commands: list[ResolvedCommand] = []
     next_auto_code = command_code_start
-    used_names: set[str] = set()
+    used_request_names: set[str] = set()
+    used_command_names: set[str] = set()
 
     for telem in telemetry:
-        cmd_name = telem.get_command_name
-        if cmd_name in used_names:
-            raise ValueError(f"Duplicate command name '{cmd_name}' from telemetry '{telem.name}'")
+        if telem.name in used_request_names:
+            raise ValueError(f"Duplicate telemetry name '{telem.name}'")
         description = telem.description or f"Запрос телеметрии {telem.name}"
         if telem.description and not telem.description.lower().startswith("запрос"):
             description = f"Запрос телеметрии: {telem.description}"
         commands.append(
             ResolvedCommand(
-                name=cmd_name,
+                name=telem.name,
                 code=next_auto_code,
                 description=description,
                 params=[],
@@ -110,18 +122,15 @@ def build_protocol_model(protocol: dict, command_code_start: int = 0) -> Protoco
                 telemetry_name=telem.name,
             )
         )
-        used_names.add(cmd_name)
+        used_request_names.add(telem.name)
         next_auto_code += 1
 
     for entry in protocol.get("commands", []):
         if "name" not in entry:
             raise ValueError("Command must contain 'name'")
         name = entry["name"]
-        if name in used_names:
-            raise ValueError(
-                f"Command '{name}' conflicts with auto-generated telemetry get command. "
-                f"Rename the command or the telemetry entry."
-            )
+        if name in used_command_names:
+            raise ValueError(f"Duplicate command name '{name}'")
         code = entry.get("code", next_auto_code)
         next_auto_code = max(next_auto_code, int(code) + 1)
         commands.append(
@@ -133,7 +142,7 @@ def build_protocol_model(protocol: dict, command_code_start: int = 0) -> Protoco
                 response=_resolve_fields(registry, entry.get("response"), f"command.{name}.response"),
             )
         )
-        used_names.add(name)
+        used_command_names.add(name)
 
     return ProtocolModel(
         module_name=module["name"],

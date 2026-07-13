@@ -1,0 +1,22 @@
+/**
+ * Автоматически сгенерированные запросы телеметрии v{{ model.protocol_version }}.
+ * Модуль: {{ model.module_name }} {{ model.module_version }}
+ * Не редактируйте вручную.
+ */
+#ifndef HM_{{ model.module_name.upper() }}_REQUESTS_H
+#define HM_{{ model.module_name.upper() }}_REQUESTS_H
+
+#include "telemetry.h"
+
+namespace hm::{{ model.module_name }}::requests {
+
+{% for cmd in model.telemetry_requests %}
+struct {{ cmd.name }} {
+    static constexpr uint8_t CODE = {{ cmd.code }};
+    using Response = telemetry::{{ cmd.telemetry_name }};
+};
+
+{% endfor %}
+} // namespace hm::{{ model.module_name }}::requests
+
+#endif // HM_{{ model.module_name.upper() }}_REQUESTS_H

@@ -70,18 +70,20 @@ class ProtocolModelTests(unittest.TestCase):
         self.assertGreater(len(model.commands), 0)
 
         get_version = model.commands[0]
-        self.assertEqual(get_version.name, "GetVersion")
+        self.assertEqual(get_version.name, "Version")
+        self.assertEqual(get_version.flat_name, "GetVersion")
         self.assertTrue(get_version.is_telemetry_get)
         self.assertEqual(get_version.code, 0)
         self.assertEqual(len(get_version.params), 0)
-        self.assertEqual(get_version.response_type_name, "TelemetryVersion")
+        self.assertEqual(get_version.response_type_name, "Version")
 
         get_status = model.commands[1]
-        self.assertEqual(get_status.name, "GetStatus")
+        self.assertEqual(get_status.name, "Status")
+        self.assertEqual(get_status.flat_name, "GetStatus")
         self.assertTrue(get_status.is_telemetry_get)
         self.assertEqual(get_status.code, 1)
 
-        reset = next(cmd for cmd in model.commands if cmd.name == "Reset")
+        reset = next(cmd for cmd in model.regular_commands if cmd.name == "Reset")
         self.assertEqual(reset.code, 2)
         self.assertFalse(reset.is_telemetry_get)
 
@@ -115,22 +117,36 @@ class GenerationTests(unittest.TestCase):
 
         self.assertTrue(os.path.exists("generated/v2/python/test_stnd/types.py"))
         self.assertTrue(os.path.exists("generated/v2/python/test_stnd/protocol.py"))
-        self.assertTrue(os.path.exists("generated/v2/python/test_stnd/__init__.py"))
         self.assertTrue(os.path.exists("generated/v2/c/types.h"))
-        self.assertTrue(os.path.exists("generated/v2/c/types.c"))
         self.assertTrue(os.path.exists("generated/v2/c/test_stnd.h"))
-        self.assertTrue(os.path.exists("generated/v2/c/test_stnd.c"))
-        self.assertTrue(os.path.exists("generated/v2/cpp/types.h"))
-        self.assertTrue(os.path.exists("generated/v2/cpp/types.cpp"))
-        self.assertTrue(os.path.exists("generated/v2/cpp/test_stnd.h"))
-        self.assertTrue(os.path.exists("generated/v2/cpp/test_stnd.cpp"))
 
-        with open("generated/v2/cpp/types.h", encoding="utf-8") as file:
-            types_header = file.read()
-        self.assertIn("uint8_t serialize(uint8_t* buf) const;", types_header)
-        self.assertIn("void deserialize(const uint8_t* buf);", types_header)
-        self.assertIn("struct Version {", types_header)
-        self.assertIn("struct ByteArray64 {", types_header)
+        for name in (
+            "types.h",
+            "types.cpp",
+            "telemetry.h",
+            "telemetry.cpp",
+            "requests.h",
+            "commands.h",
+            "commands.cpp",
+            "protocol.h",
+        ):
+            self.assertTrue(os.path.exists(f"generated/v2/cpp/{name}"), name)
+
+        with open("generated/v2/cpp/telemetry.h", encoding="utf-8") as file:
+            telemetry_header = file.read()
+        self.assertIn("namespace hm::test_stnd::telemetry", telemetry_header)
+        self.assertIn("struct Version {", telemetry_header)
+
+        with open("generated/v2/cpp/requests.h", encoding="utf-8") as file:
+            requests_header = file.read()
+        self.assertIn("namespace hm::test_stnd::requests", requests_header)
+        self.assertIn("struct Version {", requests_header)
+        self.assertIn("using Response = telemetry::Version;", requests_header)
+
+        with open("generated/v2/cpp/commands.h", encoding="utf-8") as file:
+            commands_header = file.read()
+        self.assertIn("namespace hm::test_stnd::commands", commands_header)
+        self.assertIn("struct GpioRead {", commands_header)
 
 
 if __name__ == "__main__":

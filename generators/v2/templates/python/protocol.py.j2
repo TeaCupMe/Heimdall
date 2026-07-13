@@ -18,7 +18,7 @@ from .types import (
 {% endif %}
 
 {% for cmd in model.commands %}
-{{ cmd.name.upper() }}_CODE = {{ cmd.code }}
+{{ cmd.flat_name.upper() }}_CODE = {{ cmd.code }}
 {% endfor %}
 
 {% for telem in model.telemetry %}
@@ -46,9 +46,9 @@ class Telemetry{{ telem.name }}:
 
 {% endfor %}
 
-{% for cmd in model.commands if cmd.response and not cmd.is_telemetry_get %}
+{% for cmd in model.regular_commands if cmd.response %}
 @dataclass
-class {{ cmd.name }}Response:
+class {{ cmd.flat_name }}Response:
 {% for field in cmd.response %}
     {{ field.name }}: {{ field.type.py_annotation() }}
 {% endfor %}
@@ -63,7 +63,7 @@ class {{ cmd.name }}Response:
 {% endfor %}
 
 {% for cmd in model.commands %}
-class {{ cmd.name }}:
+class {{ cmd.flat_name }}:
     """{{ cmd.description or cmd.name }}"""
     CODE = {{ cmd.code }}
 
@@ -93,21 +93,21 @@ class {{ cmd.name }}:
         return Telemetry{{ cmd.telemetry_name }}.from_bytes(data)
 {% elif cmd.response %}
     @staticmethod
-    def response_from_bytes(data: bytes) -> "{{ cmd.name }}Response":
+    def response_from_bytes(data: bytes) -> "{{ cmd.flat_name }}Response":
         offset = 0
 {% for field in cmd.response %}
 {% for line in field.type.py_deserialize("data", "offset", field.name) %}
         {{ line }}
 {% endfor %}
 {% endfor %}
-        return {{ cmd.name }}Response({% for field in cmd.response %}{{ field.name }}={{ field.name }}{% if not loop.last %}, {% endif %}{% endfor %})
+        return {{ cmd.flat_name }}Response({% for field in cmd.response %}{{ field.name }}={{ field.name }}{% if not loop.last %}, {% endif %}{% endfor %})
 {% endif %}
 
 {% endfor %}
 
 COMMAND_CLASSES: Dict[int, Any] = {
 {% for cmd in model.commands %}
-    {{ cmd.code }}: {{ cmd.name }},
+    {{ cmd.code }}: {{ cmd.flat_name }},
 {% endfor %}
 }
 

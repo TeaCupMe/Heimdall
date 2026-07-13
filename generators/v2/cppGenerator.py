@@ -25,15 +25,19 @@ class CppGenerator(Generator):
         header_path = kwargs["header_path"]
         source_path = kwargs["source_path"]
         out_dir = os.path.dirname(header_path) or "."
+        source_dir = os.path.dirname(source_path) or out_dir
         os.makedirs(out_dir, exist_ok=True)
-        if os.path.dirname(source_path):
-            os.makedirs(os.path.dirname(source_path), exist_ok=True)
+        os.makedirs(source_dir, exist_ok=True)
 
         outputs = (
             ("types.h.j2", os.path.join(out_dir, "types.h")),
-            ("types.cpp.j2", os.path.join(os.path.dirname(source_path) or ".", "types.cpp")),
-            ("protocol.h.j2", f"{header_path}.h"),
-            ("protocol.cpp.j2", f"{source_path}.cpp"),
+            ("types.cpp.j2", os.path.join(source_dir, "types.cpp")),
+            ("telemetry.h.j2", os.path.join(out_dir, "telemetry.h")),
+            ("telemetry.cpp.j2", os.path.join(source_dir, "telemetry.cpp")),
+            ("requests.h.j2", os.path.join(out_dir, "requests.h")),
+            ("commands.h.j2", os.path.join(out_dir, "commands.h")),
+            ("commands.cpp.j2", os.path.join(source_dir, "commands.cpp")),
+            ("protocol.h.j2", os.path.join(out_dir, "protocol.h")),
         )
 
         for template_name, path in outputs:
