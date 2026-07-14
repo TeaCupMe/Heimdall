@@ -31,13 +31,13 @@ size_t encode_result(uint8_t code, const Result& result, uint8_t* out, size_t ou
     }
     out[0] = code;
     if (const Error* error = std::get_if<Error>(&result)) {
-        if (out_len < 2 + Error::WIRE_SIZE) {
+        if (out_len < 2 + wire_size<Error>()) {
             return 0;
         }
         out[1] = static_cast<uint8_t>(ReplyStatus::Failure);
         return 2 + error->serialize(out + 2);
     }
-    if (out_len < 2 + Response::WIRE_SIZE) {
+    if (out_len < 2 + wire_size<Response>()) {
         return 0;
     }
     out[1] = static_cast<uint8_t>(ReplyStatus::Success);
@@ -48,7 +48,7 @@ size_t encode_result(uint8_t code, const Result& result, uint8_t* out, size_t ou
 template <typename Entry>
 constexpr size_t entry_frame_size() {
     if constexpr (has_params<Entry>::value) {
-        return 1 + Entry::Params::WIRE_SIZE;
+        return 1 + wire_size<typename Entry::Params>();
     } else {
         return 1;
     }

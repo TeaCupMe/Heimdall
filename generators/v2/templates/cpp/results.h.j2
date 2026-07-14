@@ -8,12 +8,20 @@
 
 #include <stdint.h>
 #include <stddef.h>
+#include <type_traits>
 
 namespace hm::{{ model.module_name }} {
 
-struct Ok {
-    static constexpr size_t WIRE_SIZE = 0;
+template <typename T>
+constexpr size_t wire_size() {
+    if constexpr (std::is_empty_v<T>) {
+        return 0;
+    } else {
+        return sizeof(T);
+    }
+}
 
+struct Ok {
     uint8_t serialize(uint8_t* buf) const {
         (void)buf;
         return 0;
@@ -27,11 +35,9 @@ struct Ok {
 struct Error {
     uint8_t code = 0;
 
-    static constexpr size_t WIRE_SIZE = 1;
-
     uint8_t serialize(uint8_t* buf) const;
     void deserialize(const uint8_t* buf);
-};
+} __attribute__((packed));
 
 enum class ReplyStatus : uint8_t {
     Success = 0,

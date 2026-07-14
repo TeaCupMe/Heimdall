@@ -14,7 +14,7 @@
 {% endfor %}
 {% endmacro %}
 
-{% macro struct_with_methods(name, fields, wire_size, qualified=false) %}
+{% macro struct_with_methods(name, fields, qualified=false) %}
 struct {{ name }} {
 {% for field in fields %}
 {% if qualified %}
@@ -24,8 +24,7 @@ struct {{ name }} {
 {% endif %}
 {% endfor %}
 
-    static constexpr size_t WIRE_SIZE = {{ wire_size }};
     uint8_t serialize(uint8_t* buf) const;
     void deserialize(const uint8_t* buf);
-};
+}{% if fields %} __attribute__((packed)){% endif %};
 {% endmacro %}

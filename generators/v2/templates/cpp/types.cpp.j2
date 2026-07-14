@@ -49,12 +49,12 @@ void {{ typ.c_type_name() }}::deserialize(const uint8_t* buf) {
 
 {% elif typ.__class__.__name__ == 'ArrayType' %}
 uint8_t {{ typ.c_type_name() }}::serialize(uint8_t* buf) const {
-    std::memcpy(buf, data, WIRE_SIZE);
-    return static_cast<uint8_t>(WIRE_SIZE);
+    std::memcpy(buf, data, sizeof(data));
+    return static_cast<uint8_t>(sizeof(data));
 }
 
 void {{ typ.c_type_name() }}::deserialize(const uint8_t* buf) {
-    std::memcpy(data, buf, WIRE_SIZE);
+    std::memcpy(data, buf, sizeof(data));
 }
 
 {% endif %}

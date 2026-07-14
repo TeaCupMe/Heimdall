@@ -201,11 +201,14 @@ class StructType(Type):
         lines = [f"struct {self.name} {{"]
         for fld in self.fields:
             lines.append(f"    {fld.type.cpp_member_decl(fld.name)}")
-        lines.append("")
-        lines.append(f"    static constexpr size_t WIRE_SIZE = {self.size()};")
+        if self.fields:
+            lines.append("")
         lines.append("    uint8_t serialize(uint8_t* buf) const;")
         lines.append("    void deserialize(const uint8_t* buf);")
-        lines.append("};")
+        if self.fields:
+            lines.append("} __attribute__((packed));")
+        else:
+            lines.append("};")
         return "\n".join(lines)
 
     def c_serialize(self, access: str, buf_ptr: str) -> list[str]:
@@ -225,10 +228,9 @@ class StructType(Type):
         ]
 
     def cpp_deserialize(self, buf_ptr: str, access: str, qualified: bool = False) -> list[str]:
-        size_expr = f"types::{self.name}::WIRE_SIZE" if qualified else f"{self.name}::WIRE_SIZE"
         return [
             f"{access}.deserialize({buf_ptr});",
-            f"{buf_ptr} += {size_expr};",
+            f"{buf_ptr} += {self.size()};",
         ]
 
     def py_annotation(self) -> str:
@@ -287,10 +289,9 @@ class ArrayType(Type):
             f"    {self.base.c_type_name()} data[{self.length}];",
             "",
             f"    static constexpr size_t LENGTH = {self.length};",
-            f"    static constexpr size_t WIRE_SIZE = {self.size()};",
             "    uint8_t serialize(uint8_t* buf) const;",
             "    void deserialize(const uint8_t* buf);",
-            "};",
+            "} __attribute__((packed));",
         ])
 
     def c_serialize(self, access: str, buf_ptr: str) -> list[str]:
@@ -311,10 +312,9 @@ class ArrayType(Type):
         ]
 
     def cpp_deserialize(self, buf_ptr: str, access: str, qualified: bool = False) -> list[str]:
-        size_expr = f"types::{self.name}::WIRE_SIZE" if qualified else f"{self.name}::WIRE_SIZE"
         return [
             f"{access}.deserialize({buf_ptr});",
-            f"{buf_ptr} += {size_expr};",
+            f"{buf_ptr} += {self.size()};",
         ]
 
     def py_annotation(self) -> str:

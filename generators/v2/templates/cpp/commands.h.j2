@@ -21,10 +21,9 @@ struct {{ cmd.name }} {
         {{ field.type.cpp_qualified_member_decl(field.name) }}
 {% endfor %}
 
-        static constexpr size_t WIRE_SIZE = {{ cmd.params_wire_size }};
         uint8_t serialize(uint8_t* buf) const;
         void deserialize(const uint8_t* buf);
-    };
+    }{% if cmd.params %} __attribute__((packed)){% endif %};
 {% if cmd.response %}
 
     struct Response {
@@ -32,10 +31,9 @@ struct {{ cmd.name }} {
         {{ field.type.cpp_qualified_member_decl(field.name) }}
 {% endfor %}
 
-        static constexpr size_t WIRE_SIZE = {{ cmd.response_wire_size }};
         uint8_t serialize(uint8_t* buf) const;
         void deserialize(const uint8_t* buf);
-    };
+    }{% if cmd.response %} __attribute__((packed)){% endif %};
 {% else %}
 
     using Response = ::hm::{{ model.module_name }}::Ok;
