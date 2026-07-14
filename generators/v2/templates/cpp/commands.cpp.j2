@@ -9,6 +9,8 @@
 
 namespace hm::{{ model.module_name }}::commands {
 
+using namespace hm::{{ model.module_name }};
+
 {% for cmd in model.regular_commands %}
 uint8_t {{ cmd.name }}::Params::serialize(uint8_t* buf) const {
     uint8_t* ptr = buf;

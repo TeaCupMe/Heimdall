@@ -10,6 +10,8 @@
 
 namespace hm::{{ model.module_name }}::types {
 
+using namespace hm::{{ model.module_name }};
+
 {% for typ in model.registry.named_types() %}
 {% if typ.__class__.__name__ == 'StructType' %}
 uint8_t {{ typ.c_type_name() }}::serialize(uint8_t* buf) const {
