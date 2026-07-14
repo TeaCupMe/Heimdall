@@ -37,20 +37,24 @@ class {{ typ.name }}:
 {% elif typ.__class__.__name__ == 'ArrayType' %}
 class {{ typ.name }}:
     LENGTH = {{ typ.length }}
-    WIRE_SIZE = {{ typ.length }}
+    WIRE_SIZE = {{ typ.size() }}
 
     @staticmethod
-    def pack(values: bytes | bytearray | List[int]) -> bytes:
+    def pack(values{% if typ.base.canonical_name == 'uint8_t' %}: bytes | bytearray | List[int]{% else %}: List[{{ typ.base.py_annotation() }}]{% endif %}) -> bytes:
         if len(values) != {{ typ.length }}:
-            raise ValueError(f"{{ typ.name }} expects {{ typ.length }} bytes, got {len(values)}")
-        return struct.pack("<{{ 'B' * typ.length }}", *values)
+            raise ValueError(f"{{ typ.name }} expects {{ typ.length }} elements, got {len(values)}")
+        return struct.pack("{{ typ.py_struct_format() }}", *values)
 
     @staticmethod
-    def unpack(data: bytes, offset: int = 0) -> bytes:
-        end = offset + {{ typ.length }}
+    def unpack(data: bytes, offset: int = 0){% if typ.base.canonical_name == 'uint8_t' %} -> bytes{% else %} -> List[{{ typ.base.py_annotation() }}]{% endif %}:
+        end = offset + {{ typ.size() }}
         if end > len(data):
             raise ValueError("Not enough data for {{ typ.name }}")
+{% if typ.base.canonical_name == 'uint8_t' %}
         return data[offset:end]
+{% else %}
+        return list(struct.unpack("{{ typ.py_struct_format() }}", data[offset:end]))
+{% endif %}
 
 {% endif %}
 {% endfor %}

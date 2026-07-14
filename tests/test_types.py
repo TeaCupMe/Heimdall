@@ -47,6 +47,16 @@ class TypeRegistryTests(unittest.TestCase):
         self.assertIsInstance(array_type, ArrayType)
         self.assertEqual(array_type.size(), 16)
 
+    def test_float_array_type(self):
+        registry = TypeRegistry(
+            [{"name": "FloatArray24", "kind": "array", "base": "float", "len": 24}]
+        )
+        float_array = registry.resolve("FloatArray24")
+        self.assertIsInstance(float_array, ArrayType)
+        self.assertEqual(float_array.size(), 96)
+        self.assertEqual(float_array.py_struct_format(), "<" + "f" * 24)
+        self.assertEqual(float_array.py_serialize("values"), "FloatArray24.pack(values)")
+
     def test_inline_array_resolution(self):
         registry = TypeRegistry([])
         inline = registry.resolve("uint8_t[8]")
@@ -83,8 +93,16 @@ class ProtocolModelTests(unittest.TestCase):
         self.assertTrue(get_status.is_telemetry_get)
         self.assertEqual(get_status.code, 1)
 
+        adc_values = model.commands[2]
+        self.assertEqual(adc_values.name, "AdcValues")
+        self.assertTrue(adc_values.is_telemetry_get)
+        self.assertEqual(adc_values.code, 2)
+        self.assertIsInstance(adc_values.response[0].type, ArrayType)
+        self.assertEqual(adc_values.response[0].type.length, 24)
+        self.assertEqual(adc_values.response[0].type.size(), 96)
+
         reset = next(cmd for cmd in model.regular_commands if cmd.name == "Reset")
-        self.assertEqual(reset.code, 2)
+        self.assertEqual(reset.code, 3)
         self.assertFalse(reset.is_telemetry_get)
 
         gpio_read = next(cmd for cmd in model.commands if cmd.name == "GpioRead")
@@ -177,6 +195,16 @@ class ProtocolModelTests(unittest.TestCase):
             commands_src = file.read()
         self.assertIn('#include "pack.h"', commands_src)
         self.assertIn("pack_uint8", commands_src)
+
+        with open("generated/v2/python/test_stnd/types.py", encoding="utf-8") as file:
+            python_types = file.read()
+        self.assertIn("class FloatArray24:", python_types)
+        self.assertIn("List[float]", python_types)
+        self.assertIn('struct.pack("<ffffffffffffffffffffffff"', python_types)
+
+        with open("generated/v2/cpp/types.cpp", encoding="utf-8") as file:
+            cpp_types = file.read()
+        self.assertIn("pack_float(data[i], ptr)", cpp_types)
 
         with open("generated/v2/cpp/telemetry.h", encoding="utf-8") as file:
             telemetry_header = file.read()

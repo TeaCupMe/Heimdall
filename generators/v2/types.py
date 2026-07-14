@@ -283,11 +283,10 @@ class ArrayType(Type):
         return f"typedef {self.base.c_type_name()} {self.name}[{self.length}];"
 
     def cpp_struct_block(self) -> str:
-        if not isinstance(self.base, PrimitiveType):
-            raise TypeError(f"Array '{self.name}' supports only primitive base types")
+        base = self._require_primitive_base()
         return "\n".join([
             f"struct {self.name} {{",
-            f"    {self.base.c_type_name()} data[{self.length}];",
+            f"    {base.c_type_name()} data[{self.length}];",
             "",
             f"    static constexpr size_t LENGTH = {self.length};",
             f"    static constexpr size_t kWireSize = {self.size()};",
@@ -295,6 +294,57 @@ class ArrayType(Type):
             "    void deserialize(const uint8_t* buf);",
             "} __attribute__((packed));",
         ])
+
+    def _require_primitive_base(self) -> PrimitiveType:
+        if not isinstance(self.base, PrimitiveType):
+            raise TypeError(f"Array '{self.name}' supports only primitive base types")
+        return self.base
+
+    def pack_fn(self) -> str:
+        return PRIMITIVE_DEFS[self._require_primitive_base().canonical_name]["pack_fn"]
+
+    def unpack_fn(self) -> str:
+        return PRIMITIVE_DEFS[self._require_primitive_base().canonical_name]["unpack_fn"]
+
+    def py_struct_format(self) -> str:
+        pack = PRIMITIVE_DEFS[self._require_primitive_base().canonical_name]["pack"]
+        return f"<{pack * self.length}"
+
+    def cpp_array_serialize_body(self, data_access: str = "data") -> list[str]:
+        elem_size = self.base.size()
+        return [
+            f"for (size_t i = 0; i < LENGTH; ++i) {{",
+            f"    {self.pack_fn()}({data_access}[i], ptr);",
+            f"    ptr += {elem_size};",
+            "}",
+        ]
+
+    def cpp_array_deserialize_body(self, data_access: str = "data") -> list[str]:
+        elem_size = self.base.size()
+        return [
+            f"for (size_t i = 0; i < LENGTH; ++i) {{",
+            f"    {data_access}[i] = {self.unpack_fn()}(ptr);",
+            f"    ptr += {elem_size};",
+            "}",
+        ]
+
+    def c_array_serialize_body(self, access: str) -> list[str]:
+        elem_size = self.base.size()
+        return [
+            f"for (size_t i = 0; i < {self.length}; ++i) {{",
+            f"    {self.pack_fn()}({access}[i], ptr);",
+            f"    ptr += {elem_size};",
+            "}",
+        ]
+
+    def c_array_deserialize_body(self, access: str) -> list[str]:
+        elem_size = self.base.size()
+        return [
+            f"for (size_t i = 0; i < {self.length}; ++i) {{",
+            f"    {access}[i] = {self.unpack_fn()}(ptr);",
+            f"    ptr += {elem_size};",
+            "}",
+        ]
 
     def c_serialize(self, access: str, buf_ptr: str) -> list[str]:
         return [
@@ -320,19 +370,18 @@ class ArrayType(Type):
         ]
 
     def py_annotation(self) -> str:
-        if isinstance(self.base, PrimitiveType) and self.base.canonical_name == "uint8_t":
-            return f"{self.name}"
-        return f"list[{self.base.py_annotation()}]"
+        base = self._require_primitive_base()
+        if base.canonical_name == "uint8_t":
+            return self.name
+        return f"list[{base.py_annotation()}]"
 
     def py_serialize(self, access: str) -> str:
-        if isinstance(self.base, PrimitiveType) and self.base.canonical_name == "uint8_t":
-            return f"{self.name}.pack({access})"
-        raise TypeError(f"Array '{self.name}' supports only uint8_t base in Python")
+        return f"{self.name}.pack({access})"
 
     def py_deserialize(self, data_expr: str, offset_expr: str, var_name: str) -> list[str]:
         return [
             f"{var_name} = {self.name}.unpack({data_expr}, {offset_expr})",
-            f"{offset_expr} += {self.length}",
+            f"{offset_expr} += {self.size()}",
         ]
 
 

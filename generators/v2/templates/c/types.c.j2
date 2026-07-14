@@ -23,12 +23,19 @@ void deserialize_{{ typ.c_type_name() }}(const uint8_t* buf, {{ typ.c_type_name(
 
 {% elif typ.__class__.__name__ == 'ArrayType' %}
 uint8_t serialize_{{ typ.c_type_name() }}(const {{ typ.c_type_name() }} value, uint8_t* buf) {
-    memcpy(buf, value, {{ typ.size() }});
-    return {{ typ.size() }};
+    uint8_t* ptr = buf;
+{% for line in typ.c_array_serialize_body("value") %}
+    {{ line }}
+{% endfor %}
+    return (uint8_t)(ptr - buf);
 }
 
 void deserialize_{{ typ.c_type_name() }}(const uint8_t* buf, {{ typ.c_type_name() }} value) {
-    memcpy(value, buf, {{ typ.size() }});
+    const uint8_t* ptr = buf;
+{% for line in typ.c_array_deserialize_body("value") %}
+    {{ line }}
+{% endfor %}
+    (void)ptr;
 }
 
 {% endif %}
