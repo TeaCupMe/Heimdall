@@ -1,6 +1,7 @@
 /**
  * Вспомогательные pack/unpack для wire-формата протокола v{{ model.protocol_version }}.
  * Модуль: {{ model.module_name }} {{ model.module_version }}
+ * Wire-формат: little-endian для многобайтовых типов.
  * Не редактируйте вручную.
  */
 #ifndef HM_{{ model.module_name.upper() }}_PACK_H
@@ -10,24 +11,65 @@
 #include <stdbool.h>
 #include <string.h>
 
+static inline void hm_put_le16(uint8_t* buf, uint16_t val) {
+    buf[0] = (uint8_t)(val & 0xFFu);
+    buf[1] = (uint8_t)((val >> 8) & 0xFFu);
+}
+
+static inline uint16_t hm_get_le16(const uint8_t* buf) {
+    return (uint16_t)buf[0] | ((uint16_t)buf[1] << 8);
+}
+
+static inline void hm_put_le32(uint8_t* buf, uint32_t val) {
+    buf[0] = (uint8_t)(val & 0xFFu);
+    buf[1] = (uint8_t)((val >> 8) & 0xFFu);
+    buf[2] = (uint8_t)((val >> 16) & 0xFFu);
+    buf[3] = (uint8_t)((val >> 24) & 0xFFu);
+}
+
+static inline uint32_t hm_get_le32(const uint8_t* buf) {
+    return (uint32_t)buf[0]
+        | ((uint32_t)buf[1] << 8)
+        | ((uint32_t)buf[2] << 16)
+        | ((uint32_t)buf[3] << 24);
+}
+
+static inline void hm_put_le64(uint8_t* buf, uint64_t val) {
+    hm_put_le32(buf, (uint32_t)(val & 0xFFFFFFFFu));
+    hm_put_le32(buf + 4, (uint32_t)(val >> 32));
+}
+
+static inline uint64_t hm_get_le64(const uint8_t* buf) {
+    return (uint64_t)hm_get_le32(buf) | ((uint64_t)hm_get_le32(buf + 4) << 32);
+}
+
 static inline void pack_uint8(uint8_t val, uint8_t* buf) { *buf = val; }
-static inline void pack_uint16(uint16_t val, uint8_t* buf) { memcpy(buf, &val, 2); }
-static inline void pack_uint32(uint32_t val, uint8_t* buf) { memcpy(buf, &val, 4); }
-static inline void pack_uint64(uint64_t val, uint8_t* buf) { memcpy(buf, &val, 8); }
+static inline void pack_uint16(uint16_t val, uint8_t* buf) { hm_put_le16(buf, val); }
+static inline void pack_uint32(uint32_t val, uint8_t* buf) { hm_put_le32(buf, val); }
+static inline void pack_uint64(uint64_t val, uint8_t* buf) { hm_put_le64(buf, val); }
 static inline void pack_int8(int8_t val, uint8_t* buf) { *buf = (uint8_t)val; }
-static inline void pack_int16(int16_t val, uint8_t* buf) { memcpy(buf, &val, 2); }
-static inline void pack_int32(int32_t val, uint8_t* buf) { memcpy(buf, &val, 4); }
+static inline void pack_int16(int16_t val, uint8_t* buf) { hm_put_le16(buf, (uint16_t)val); }
+static inline void pack_int32(int32_t val, uint8_t* buf) { hm_put_le32(buf, (uint32_t)val); }
 static inline void pack_bool(bool val, uint8_t* buf) { *buf = val ? 1 : 0; }
-static inline void pack_float(float val, uint8_t* buf) { memcpy(buf, &val, 4); }
+static inline void pack_float(float val, uint8_t* buf) {
+    uint32_t bits;
+    memcpy(&bits, &val, sizeof(bits));
+    hm_put_le32(buf, bits);
+}
 
 static inline uint8_t unpack_uint8(const uint8_t* buf) { return *buf; }
-static inline uint16_t unpack_uint16(const uint8_t* buf) { uint16_t v; memcpy(&v, buf, 2); return v; }
-static inline uint32_t unpack_uint32(const uint8_t* buf) { uint32_t v; memcpy(&v, buf, 4); return v; }
-static inline uint64_t unpack_uint64(const uint8_t* buf) { uint64_t v; memcpy(&v, buf, 8); return v; }
+static inline uint16_t unpack_uint16(const uint8_t* buf) { return hm_get_le16(buf); }
+static inline uint32_t unpack_uint32(const uint8_t* buf) { return hm_get_le32(buf); }
+static inline uint64_t unpack_uint64(const uint8_t* buf) { return hm_get_le64(buf); }
 static inline int8_t unpack_int8(const uint8_t* buf) { return (int8_t)*buf; }
-static inline int16_t unpack_int16(const uint8_t* buf) { int16_t v; memcpy(&v, buf, 2); return v; }
-static inline int32_t unpack_int32(const uint8_t* buf) { int32_t v; memcpy(&v, buf, 4); return v; }
+static inline int16_t unpack_int16(const uint8_t* buf) { return (int16_t)hm_get_le16(buf); }
+static inline int32_t unpack_int32(const uint8_t* buf) { return (int32_t)hm_get_le32(buf); }
 static inline bool unpack_bool(const uint8_t* buf) { return *buf != 0; }
-static inline float unpack_float(const uint8_t* buf) { float v; memcpy(&v, buf, 4); return v; }
+static inline float unpack_float(const uint8_t* buf) {
+    uint32_t bits = hm_get_le32(buf);
+    float val;
+    memcpy(&val, &bits, sizeof(val));
+    return val;
+}
 
 #endif // HM_{{ model.module_name.upper() }}_PACK_H
