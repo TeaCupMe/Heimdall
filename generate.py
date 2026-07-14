@@ -1,91 +1,149 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
+from __future__ import annotations
+
 import argparse
-import coloredlogs, logging
-import yaml
-import os
-from jinja2 import Environment, FileSystemLoader
+import logging
+import sys
 
-from generators import getGenerator
+import coloredlogs
 
-
-def load_protocol(yaml_path):
-    """Загружает список команд из YAML."""
-    with open(yaml_path, 'r', encoding='utf-8') as f:
-        data = yaml.safe_load(f)
-        # Если data — словарь и содержит ключ 'commands', берём его
-        if isinstance(data, dict):
-            return data
-        else:
-            raise ValueError("YAML некорректен") # TODO add checks and error output
+from generators.run import (
+    HANDLERS_MODES,
+    SUPPORTED_LANGS,
+    generate_protocol,
+    load_protocol,
+    package_version,
+    protocol_major_version,
+    validate_protocol,
+)
 
 
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Heimdall protocol code generator",
+    )
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"Heimdall {package_version()}",
+    )
+
+    subparsers = parser.add_subparsers(dest="command")
+
+    generate_parser = subparsers.add_parser("generate", help="Generate protocol sources")
+    generate_parser.add_argument("--yaml", required=True, help="Path to protocol YAML")
+    generate_parser.add_argument(
+        "--lang",
+        choices=SUPPORTED_LANGS,
+        help="Target language",
+    )
+    generate_parser.add_argument(
+        "--output",
+        help="Output directory (include/ and src/ for C/C++, python/<module>/ for Python)",
+    )
+    generate_parser.add_argument(
+        "--handlers",
+        choices=HANDLERS_MODES,
+        default="none",
+        help="C++ weak handler stubs: none (default) or stub",
+    )
+    generate_parser.add_argument(
+        "--protocol-version",
+        type=int,
+        help="Expected major protocol version from YAML",
+    )
+    generate_parser.add_argument("--cpp", action="store_true", help=argparse.SUPPRESS)
+    generate_parser.add_argument("--py-output", help=argparse.SUPPRESS)
+    generate_parser.add_argument("--c-output", help=argparse.SUPPRESS)
+    generate_parser.add_argument("--h-output", help=argparse.SUPPRESS)
+    generate_parser.add_argument("--create-dirs", action="store_true", help=argparse.SUPPRESS)
+
+    validate_parser = subparsers.add_parser("validate", help="Validate protocol YAML")
+    validate_parser.add_argument("--yaml", required=True, help="Path to protocol YAML")
+    validate_parser.add_argument(
+        "--protocol-version",
+        type=int,
+        help="Expected major protocol version from YAML",
+    )
+
+    return parser
 
 
-    
-def generate_cpp(commands, header_path, source_path):
-    logger.info(f"Cpp-заголовок сгенерирован: {header_path}")
-    logger.info(f"Cpp-реализация сгенерирована: {source_path}")
+def _normalize_argv(argv: list[str]) -> list[str]:
+    if not argv:
+        return argv
+    if argv[0] in ("generate", "validate"):
+        return argv
+    if argv[0].startswith("-"):
+        return ["generate", *argv]
+    return argv
 
-if __name__ == '__main__':
-    logger = logging.getLogger(__name__)
-    coloredlogs.install(level='DEBUG')
-    parser = argparse.ArgumentParser(description='Генератор протокола')
-    parser.add_argument('--yaml', help='Путь к YAML-файлу', required=True)
-    parser.add_argument('--protocol-version', help='Версия протокола')
-    parser.add_argument('--py-output', help='Путь к выходному Python-файлу')
-    parser.add_argument('--c-output', help='Путь к выходной C-реализации')
-    parser.add_argument('--h-output', help='Путь к выходному C-заголовку')
-    parser.add_argument('--cpp', action='store_true', help="Генерация C++ реализации")
-    parser.add_argument('--create-dirs', action='store_true', help="Создать output-директории, если их не существует")
 
-    args = parser.parse_args()
-    
-    
-
-    protocol_description = load_protocol(args.yaml)
-    if ("module" not in protocol_description.keys()):
-        logger.critical(f"Файл описания {args.yaml} не содержит блока module.")
-        exit()
-    if ("protocol_version" not in protocol_description.keys()):
-        logger.critical(f"Файл описания {args.yaml} не содержит поля protocol_version.")
-        exit()
-        
-    protocol_version = int(str(protocol_description["protocol_version"]).split(".")[0])
-    
-    if (args.protocol_version and int(args.protocol_version) != protocol_version):
-        logger.critical(f"Выбранная версия протокола ({args.protocol_version}) не совпадает с версией в файле {args.yaml} ({protocol_version})")
-        exit()
-    print(protocol_version)
-    
-    module = protocol_description["module"]
-    module_name = module["name"]
-    module_version = module["version"]
-
-        
-    logger.info(f"Генерация протокола версии {protocol_version} для модуля {module_name} {module_version}")
-    
-    # commands = protocol_description["commands"]
-    
+def _resolve_generate_args(args: argparse.Namespace) -> None:
+    if args.cpp:
+        args.lang = "cpp"
     if args.py_output:
-        generator = getGenerator(protocol_version, "python")
-        
-        py_output_file = os.path.join(args.py_output, module_name)
-        generator.generate(protocol_description, output_path = py_output_file)
-
+        args.output = args.py_output
+        args.lang = "python"
     if args.c_output:
-        c_output_file = os.path.join(args.c_output, module_name)
-        h_output_file = os.path.join(args.h_output, module_name) if (args.h_output != None) else c_output_file
-        
-        if (args.cpp):
-            generator = getGenerator(protocol_version, "cpp")
-            generator.generate(
-                protocol_description,
-                source_path=c_output_file,
-                header_path=h_output_file,
+        args.output = args.c_output
+        if args.cpp:
+            args.lang = "cpp"
+        elif not args.lang:
+            args.lang = "c"
+
+    if not args.lang:
+        raise ValueError("--lang is required (or use deprecated --cpp / --py-output / --c-output)")
+    if not args.output:
+        raise ValueError("--output is required (or use deprecated --py-output / --c-output)")
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = _normalize_argv(argv if argv is not None else sys.argv[1:])
+    parser = _build_parser()
+    args = parser.parse_args(argv)
+
+    if args.command is None:
+        parser.error("the following arguments are required: command (generate or validate)")
+
+    logger = logging.getLogger(__name__)
+    coloredlogs.install(level="INFO", logger=logger)
+
+    try:
+        if args.command == "validate":
+            protocol = load_protocol(args.yaml)
+            if args.protocol_version is not None:
+                major = protocol_major_version(protocol)
+                if args.protocol_version != major:
+                    raise ValueError(
+                        f"Selected protocol version {args.protocol_version} "
+                        f"does not match YAML ({major})"
+                    )
+            validate_protocol(protocol)
+            module = protocol["module"]
+            logger.info(
+                "Protocol valid: module=%s %s, version=%s",
+                module["name"],
+                module.get("version", ""),
+                protocol["protocol_version"],
             )
-        else:
-            generator = getGenerator(protocol_version, "c")
-            generator.generate(protocol_description, source_path = c_output_file, header_path = h_output_file)
-    logger.info("Генерация завершена.")
+            return 0
+
+        _resolve_generate_args(args)
+        generate_protocol(
+            args.yaml,
+            args.lang,
+            args.output,
+            handlers=args.handlers,
+            protocol_version=args.protocol_version,
+        )
+        return 0
+    except (ValueError, FileNotFoundError) as exc:
+        logger.error("%s", exc)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
