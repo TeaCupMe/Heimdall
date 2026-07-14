@@ -3,7 +3,7 @@ import struct
 
 class Generator:
     template_folder = ""
-    logger: logging.Logger
+    _logger: logging.Logger
     
     def __init__(self, template_folder):
         self.template_folder = template_folder
