@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "heimdall"
+version = "0.2.0"
+description = "YAML protocol code generator for embedded firmware (C/C++/Python)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Proprietary" }
+dependencies = [
+    "PyYAML",
+    "jinja2",
+    "coloredlogs",
+]
+
+[project.scripts]
+heimdall-generate = "generate:main"
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+]
+
+[tool.setuptools]
+py-modules = ["generate"]
+packages = ["generators", "generators.v1", "generators.v2"]
+
+[tool.setuptools.package-data]
+generators = ["v1/templates/**/*", "v2/templates/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

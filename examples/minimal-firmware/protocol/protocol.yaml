@@ -1,0 +1,23 @@
+protocol_version: 2.0
+
+module:
+  name: demo
+  version: 1.0
+
+types:
+  - name: Version
+    kind: struct
+    fields:
+      - { name: major, type: uint8_t }
+      - { name: minor, type: uint8_t }
+      - { name: patch, type: uint8_t }
+
+telemetry:
+  - name: Version
+    description: "Firmware version"
+    fields:
+      - { name: version, type: Version }
+
+commands:
+  - name: Reset
+    description: "Reset device"
