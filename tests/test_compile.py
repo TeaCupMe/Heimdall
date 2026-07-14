@@ -8,9 +8,7 @@ import subprocess
 import tempfile
 import unittest
 
-import yaml
-
-from generators.v2 import getGenerator
+from generators.run import generate_protocol
 
 
 def _find_compiler(names: tuple[str, ...]) -> str | None:
@@ -22,7 +20,6 @@ def _find_compiler(names: tuple[str, ...]) -> str | None:
 
 
 def _compiler_works(compiler: str, lang: str) -> bool:
-    """Return True if compiler can compile a minimal program."""
     if lang == "c":
         source = "int main(void){return 0;}\n"
         flags = ["-std=c99"]
@@ -46,20 +43,19 @@ def _compiler_works(compiler: str, lang: str) -> bool:
 class CompileGeneratedTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with open("protocol/protocol_v2.yaml", "r", encoding="utf-8") as file:
-            protocol = yaml.safe_load(file)
-
-        getGenerator("c").generate(
-            protocol,
-            source_path="generated/v2/c/test_stnd",
-            header_path="generated/v2/c/test_stnd",
+        cls.cpp_dir = "generated/v2/cpp"
+        cls.c_dir = "generated/v2/c"
+        generate_protocol(
+            "protocol/protocol_v2.yaml",
+            "c",
+            cls.c_dir,
         )
-        getGenerator("cpp").generate(
-            protocol,
-            source_path="generated/v2/cpp/test_stnd",
-            header_path="generated/v2/cpp/test_stnd",
+        generate_protocol(
+            "protocol/protocol_v2.yaml",
+            "cpp",
+            cls.cpp_dir,
+            handlers="stub",
         )
-
         cls.gcc = _find_compiler(("gcc", "cc"))
         cls.gxx = _find_compiler(("g++", "c++"))
 
@@ -69,8 +65,12 @@ class CompileGeneratedTests(unittest.TestCase):
         if not _compiler_works(self.gcc, "c"):
             self.skipTest(f"gcc found at {self.gcc} but cannot compile a probe program")
 
-        c_dir = "generated/v2/c"
-        sources = [os.path.join(c_dir, "types.c"), os.path.join(c_dir, "test_stnd.c")]
+        include_dir = os.path.join(self.c_dir, "include")
+        source_dir = os.path.join(self.c_dir, "src")
+        sources = [
+            os.path.join(source_dir, "types.c"),
+            os.path.join(source_dir, "test_stnd.c"),
+        ]
         for path in sources:
             self.assertTrue(os.path.isfile(path), path)
 
@@ -79,7 +79,7 @@ class CompileGeneratedTests(unittest.TestCase):
             for src in sources:
                 obj = os.path.join(build_dir, os.path.basename(src) + ".o")
                 result = subprocess.run(
-                    [self.gcc, "-std=c99", "-Wall", "-Wextra", "-c", src, "-o", obj, f"-I{c_dir}"],
+                    [self.gcc, "-std=c99", "-Wall", "-Wextra", "-c", src, "-o", obj, f"-I{include_dir}"],
                     capture_output=True,
                     text=True,
                 )
@@ -90,7 +90,11 @@ class CompileGeneratedTests(unittest.TestCase):
                 )
                 objects.append(obj)
 
-            result = subprocess.run([self.gcc, "-o", os.path.join(build_dir, "test_stnd"), *objects], capture_output=True, text=True)
+            result = subprocess.run(
+                [self.gcc, "-o", os.path.join(build_dir, "test_stnd"), *objects],
+                capture_output=True,
+                text=True,
+            )
             self.assertEqual(
                 result.returncode,
                 0,
@@ -103,7 +107,8 @@ class CompileGeneratedTests(unittest.TestCase):
         if not _compiler_works(self.gxx, "cpp"):
             self.skipTest(f"g++ found at {self.gxx} but cannot compile a probe program")
 
-        cpp_dir = "generated/v2/cpp"
+        include_dir = os.path.join(self.cpp_dir, "include")
+        source_dir = os.path.join(self.cpp_dir, "src")
         sources = [
             "types.cpp",
             "results.cpp",
@@ -113,15 +118,15 @@ class CompileGeneratedTests(unittest.TestCase):
             "server.cpp",
         ]
         for name in sources:
-            self.assertTrue(os.path.isfile(os.path.join(cpp_dir, name)), name)
+            self.assertTrue(os.path.isfile(os.path.join(source_dir, name)), name)
 
         with tempfile.TemporaryDirectory() as build_dir:
             objects = []
             for name in sources:
-                src = os.path.join(cpp_dir, name)
+                src = os.path.join(source_dir, name)
                 obj = os.path.join(build_dir, name + ".o")
                 result = subprocess.run(
-                    [self.gxx, "-std=c++17", "-Wall", "-Wextra", "-c", src, "-o", obj, f"-I{cpp_dir}"],
+                    [self.gxx, "-std=c++17", "-Wall", "-Wextra", "-c", src, "-o", obj, f"-I{include_dir}"],
                     capture_output=True,
                     text=True,
                 )
@@ -132,7 +137,11 @@ class CompileGeneratedTests(unittest.TestCase):
                 )
                 objects.append(obj)
 
-            result = subprocess.run([self.gxx, "-o", os.path.join(build_dir, "protocol"), *objects], capture_output=True, text=True)
+            result = subprocess.run(
+                [self.gxx, "-o", os.path.join(build_dir, "protocol"), *objects],
+                capture_output=True,
+                text=True,
+            )
             self.assertEqual(
                 result.returncode,
                 0,

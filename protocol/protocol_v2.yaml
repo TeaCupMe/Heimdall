@@ -29,6 +29,11 @@ types:
     base: uint8_t
     len: 64
 
+  - name: FloatArray24
+    kind: array
+    base: float
+    len: 24
+
 telemetry:
   - name: Version
     description: "Версия прошивки стенда"
@@ -40,6 +45,11 @@ telemetry:
     fields:
       - { name: isPresent, type: bool, description: "Присутствует ли тестируемое устройство" }
       - { name: jigId, type: uint64_t, description: "ID оснастки" }
+  
+  - name: AdcValues
+    description: "Значения АЦП"
+    fields:
+      - { name: values, type: FloatArray24, description: "Напряжение на канале" }
 
 commands:
   - name: Reset

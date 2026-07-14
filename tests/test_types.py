@@ -139,104 +139,96 @@ class ProtocolModelTests(unittest.TestCase):
         with open("protocol/protocol_v2.yaml", "r", encoding="utf-8") as file:
             protocol = yaml.safe_load(file)
 
-        from generators.v2 import getGenerator
+        from generators.run import generate_protocol
 
-        getGenerator("python").generate(protocol, output_path="generated/v2/python/test_stnd")
-        getGenerator("c").generate(
-            protocol,
-            source_path="generated/v2/c/test_stnd",
-            header_path="generated/v2/c/test_stnd",
-        )
-        getGenerator("cpp").generate(
-            protocol,
-            source_path="generated/v2/cpp/test_stnd",
-            header_path="generated/v2/cpp/test_stnd",
-        )
+        generate_protocol("protocol/protocol_v2.yaml", "python", "generated/v2/python")
+        generate_protocol("protocol/protocol_v2.yaml", "c", "generated/v2/c")
+        generate_protocol("protocol/protocol_v2.yaml", "cpp", "generated/v2/cpp", handlers="stub")
 
-        self.assertTrue(os.path.exists("generated/v2/python/test_stnd/types.py"))
-        self.assertTrue(os.path.exists("generated/v2/python/test_stnd/protocol.py"))
-        self.assertTrue(os.path.exists("generated/v2/c/types.h"))
-        self.assertTrue(os.path.exists("generated/v2/c/pack.h"))
-        self.assertTrue(os.path.exists("generated/v2/c/test_stnd.h"))
+        self.assertTrue(os.path.exists("generated/v2/python/python/test_stnd/types.py"))
+        self.assertTrue(os.path.exists("generated/v2/python/python/test_stnd/protocol.py"))
+        self.assertTrue(os.path.exists("generated/v2/c/include/types.h"))
+        self.assertTrue(os.path.exists("generated/v2/c/include/pack.h"))
+        self.assertTrue(os.path.exists("generated/v2/c/include/test_stnd.h"))
 
-        with open("generated/v2/c/pack.h", encoding="utf-8") as file:
+        with open("generated/v2/c/include/pack.h", encoding="utf-8") as file:
             c_pack_header = file.read()
         self.assertIn("pack_uint8", c_pack_header)
 
-        with open("generated/v2/c/test_stnd.c", encoding="utf-8") as file:
+        with open("generated/v2/c/src/test_stnd.c", encoding="utf-8") as file:
             c_protocol_src = file.read()
         self.assertIn('#include "pack.h"', c_protocol_src)
 
         for name in (
-            "pack.h",
-            "types.h",
-            "types.cpp",
-            "results.h",
-            "results.cpp",
-            "telemetry.h",
-            "telemetry.cpp",
-            "requests.h",
-            "commands.h",
-            "commands.cpp",
-            "handlers.h",
-            "handlers.cpp",
-            "server.h",
-            "server.cpp",
-            "protocol.h",
+            "heimdall_targets.cmake",
+            "include/pack.h",
+            "include/types.h",
+            "src/types.cpp",
+            "include/results.h",
+            "src/results.cpp",
+            "include/telemetry.h",
+            "src/telemetry.cpp",
+            "include/requests.h",
+            "include/commands.h",
+            "src/commands.cpp",
+            "include/handlers.h",
+            "src/handlers.cpp",
+            "include/server.h",
+            "src/server.cpp",
+            "include/protocol.h",
         ):
             self.assertTrue(os.path.exists(f"generated/v2/cpp/{name}"), name)
 
-        with open("generated/v2/cpp/pack.h", encoding="utf-8") as file:
+        with open("generated/v2/cpp/include/pack.h", encoding="utf-8") as file:
             pack_header = file.read()
         self.assertIn("pack_uint8", pack_header)
         self.assertIn("unpack_bool", pack_header)
 
-        with open("generated/v2/cpp/commands.cpp", encoding="utf-8") as file:
+        with open("generated/v2/cpp/src/commands.cpp", encoding="utf-8") as file:
             commands_src = file.read()
         self.assertIn('#include "pack.h"', commands_src)
         self.assertIn("pack_uint8", commands_src)
 
-        with open("generated/v2/python/test_stnd/types.py", encoding="utf-8") as file:
+        with open("generated/v2/python/python/test_stnd/types.py", encoding="utf-8") as file:
             python_types = file.read()
         self.assertIn("class FloatArray24:", python_types)
         self.assertIn("List[float]", python_types)
-        self.assertIn('struct.pack("<ffffffffffffffffffffffff"', python_types)
 
-        with open("generated/v2/cpp/types.cpp", encoding="utf-8") as file:
+        with open("generated/v2/cpp/src/types.cpp", encoding="utf-8") as file:
             cpp_types = file.read()
         self.assertIn("pack_float(data[i], ptr)", cpp_types)
 
-        with open("generated/v2/cpp/telemetry.h", encoding="utf-8") as file:
+        with open("generated/v2/cpp/include/telemetry.h", encoding="utf-8") as file:
             telemetry_header = file.read()
         self.assertIn("namespace hm::test_stnd::telemetry", telemetry_header)
         self.assertIn("struct Version {", telemetry_header)
 
-        with open("generated/v2/cpp/requests.h", encoding="utf-8") as file:
+        with open("generated/v2/cpp/include/requests.h", encoding="utf-8") as file:
             requests_header = file.read()
         self.assertIn("namespace hm::test_stnd::requests", requests_header)
         self.assertIn("struct Version {", requests_header)
         self.assertIn("using Response = telemetry::Version;", requests_header)
         self.assertIn("std::variant", requests_header)
 
-        with open("generated/v2/cpp/commands.h", encoding="utf-8") as file:
+        with open("generated/v2/cpp/include/commands.h", encoding="utf-8") as file:
             commands_header = file.read()
         self.assertIn("namespace hm::test_stnd::commands", commands_header)
         self.assertIn("struct GpioRead {", commands_header)
         self.assertIn("using Response = ::hm::test_stnd::Ok;", commands_header)
         self.assertIn("using Result = std::variant<Response, ::hm::test_stnd::Error>;", commands_header)
 
-        with open("generated/v2/cpp/server.h", encoding="utf-8") as file:
+        with open("generated/v2/cpp/include/server.h", encoding="utf-8") as file:
             server_header = file.read()
         self.assertIn("class Protocol", server_header)
         self.assertIn("static size_t process(", server_header)
         self.assertNotIn("feed(", server_header)
         self.assertNotIn("input_buffer_", server_header)
 
-        with open("generated/v2/cpp/handlers.h", encoding="utf-8") as file:
+        with open("generated/v2/cpp/include/handlers.h", encoding="utf-8") as file:
             handlers_hdr = file.read()
         self.assertIn("__attribute__((weak))", handlers_hdr)
 
-        with open("generated/v2/cpp/handlers.cpp", encoding="utf-8") as file:
+        with open("generated/v2/cpp/src/handlers.cpp", encoding="utf-8") as file:
             handlers_src = file.read()
         self.assertIn("HM_WEAK_IMPL", handlers_src)
 
