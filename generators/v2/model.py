@@ -176,7 +176,7 @@ def build_protocol_model(protocol: dict, command_code_start: int = 0) -> Protoco
         )
         used_command_names.add(name)
 
-    return ProtocolModel(
+    model = ProtocolModel(
         module_name=module["name"],
         module_version=str(module.get("version", "")),
         protocol_version=str(protocol["protocol_version"]),
@@ -184,3 +184,42 @@ def build_protocol_model(protocol: dict, command_code_start: int = 0) -> Protoco
         commands=commands,
         telemetry=telemetry,
     )
+    _validate_protocol_model(model)
+    return model
+
+
+def _validate_protocol_model(model: ProtocolModel) -> None:
+    codes: dict[int, str] = {}
+    flat_names: dict[str, str] = {}
+    telemetry_names = {telem.name for telem in model.telemetry}
+
+    for cmd in model.commands:
+        if cmd.code < 0 or cmd.code > 255:
+            raise ValueError(f"Command '{cmd.name}' code {cmd.code} is out of range [0, 255]")
+
+        if cmd.code in codes:
+            raise ValueError(
+                f"Duplicate command code {cmd.code}: '{cmd.name}' and '{codes[cmd.code]}'"
+            )
+        codes[cmd.code] = cmd.name
+
+        flat = cmd.flat_name
+        if flat in flat_names:
+            raise ValueError(
+                f"Duplicate identifier '{flat}': '{cmd.name}' and '{flat_names[flat]}'"
+            )
+        flat_names[flat] = cmd.name
+
+        if not cmd.is_telemetry_get and cmd.name in telemetry_names:
+            raise ValueError(
+                f"Command '{cmd.name}' conflicts with telemetry name '{cmd.name}'"
+            )
+
+    if model.max_request_frame_size > 255:
+        raise ValueError(
+            f"Max request frame size {model.max_request_frame_size} exceeds uint8_t limit (255)"
+        )
+    if model.max_reply_frame_size > 255:
+        raise ValueError(
+            f"Max reply frame size {model.max_reply_frame_size} exceeds uint8_t limit (255)"
+        )

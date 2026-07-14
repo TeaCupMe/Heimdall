@@ -95,8 +95,28 @@ class ProtocolModelTests(unittest.TestCase):
         self.assertIsInstance(eeprom_read.response[0].type, ArrayType)
         self.assertEqual(eeprom_read.response[0].type.length, 64)
 
+    def test_duplicate_command_code_raises(self):
+        protocol = {
+            "module": {"name": "m", "version": "1"},
+            "protocol_version": "2.0",
+            "commands": [
+                {"name": "A", "code": 1},
+                {"name": "B", "code": 1},
+            ],
+        }
+        with self.assertRaises(ValueError):
+            build_protocol_model(protocol)
 
-class GenerationTests(unittest.TestCase):
+    def test_command_name_conflicts_with_telemetry(self):
+        protocol = {
+            "module": {"name": "m", "version": "1"},
+            "protocol_version": "2.0",
+            "telemetry": [{"name": "Status", "fields": [{"name": "x", "type": "uint8_t"}]}],
+            "commands": [{"name": "Status", "code": 5}],
+        }
+        with self.assertRaises(ValueError):
+            build_protocol_model(protocol)
+
     def test_generate_python_c_and_cpp(self):
         with open("protocol/protocol_v2.yaml", "r", encoding="utf-8") as file:
             protocol = yaml.safe_load(file)
