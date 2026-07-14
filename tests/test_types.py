@@ -121,6 +121,7 @@ class GenerationTests(unittest.TestCase):
         self.assertTrue(os.path.exists("generated/v2/c/test_stnd.h"))
 
         for name in (
+            "pack.h",
             "types.h",
             "types.cpp",
             "results.h",
@@ -137,6 +138,16 @@ class GenerationTests(unittest.TestCase):
             "protocol.h",
         ):
             self.assertTrue(os.path.exists(f"generated/v2/cpp/{name}"), name)
+
+        with open("generated/v2/cpp/pack.h", encoding="utf-8") as file:
+            pack_header = file.read()
+        self.assertIn("pack_uint8", pack_header)
+        self.assertIn("unpack_bool", pack_header)
+
+        with open("generated/v2/cpp/commands.cpp", encoding="utf-8") as file:
+            commands_src = file.read()
+        self.assertIn('#include "pack.h"', commands_src)
+        self.assertIn("pack_uint8", commands_src)
 
         with open("generated/v2/cpp/telemetry.h", encoding="utf-8") as file:
             telemetry_header = file.read()

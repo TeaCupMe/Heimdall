@@ -30,6 +30,7 @@ class CppGenerator(Generator):
         os.makedirs(source_dir, exist_ok=True)
 
         outputs = (
+            ("pack.h.j2", os.path.join(out_dir, "pack.h")),
             ("types.h.j2", os.path.join(out_dir, "types.h")),
             ("types.cpp.j2", os.path.join(source_dir, "types.cpp")),
             ("results.h.j2", os.path.join(out_dir, "results.h")),
