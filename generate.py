@@ -157,23 +157,11 @@ def main(argv: list[str] | None = None) -> int:
                         f"does not match YAML ({major})"
                     )
             validate_protocol(protocol)
-            module = protocol["module"]
-            logger.info(
-                "Protocol valid: module=%s %s, version=%s",
-                module["name"],
-                module.get("version", ""),
-                protocol["protocol_version"],
-            )
+            logger.info("Validation complete — protocol YAML is valid")
             return 0
 
         _resolve_generate_args(args)
-        module = load_protocol(args.yaml)["module"]
-        logger.info(
-            "Generating %s protocol for module %s %s",
-            args.lang,
-            module["name"],
-            module.get("version", ""),
-        )
+        logger.info("Starting code generation (lang=%s, output=%s)", args.lang, args.output)
         generate_protocol(
             args.yaml,
             args.lang,
@@ -181,7 +169,7 @@ def main(argv: list[str] | None = None) -> int:
             handlers=args.handlers,
             protocol_version=args.protocol_version,
         )
-        logger.info("Generation complete.")
+        logger.info("All done.")
         return 0
     except (ValueError, FileNotFoundError) as exc:
         logger.error("%s", exc)

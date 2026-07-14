@@ -1,13 +1,33 @@
+import logging
 import os
 
 from jinja2 import Environment, FileSystemLoader
 
 from generators.Generator import Generator
 from generators.cmake_manifest import write_cmake_manifest
-from generators.v2.model import build_protocol_model
+from generators.v2.log_utils import log_file_written, log_section_done, log_section_start
+from generators.v2.model import ProtocolModel, build_protocol_model
 
 
 class CppGenerator(Generator):
+    def _render(self, env: Environment, model: ProtocolModel, template_name: str, path: str) -> None:
+        rendered = env.get_template(template_name).render(model=model)
+        with open(path, "w", encoding="utf-8") as file:
+            file.write(rendered)
+        log_file_written(self.logger, path)
+
+    def _render_section(
+        self,
+        env: Environment,
+        model: ProtocolModel,
+        section: str,
+        outputs: list[tuple[str, str]],
+    ) -> None:
+        log_section_start(self.logger, section)
+        for template_name, path in outputs:
+            self._render(env, model, template_name, path)
+        log_section_done(self.logger, section, len(outputs))
+
     def generate(self, protocol: dict, *args, **kwargs):
         include_dir = kwargs.get("include_dir")
         source_dir = kwargs.get("source_dir")
@@ -26,7 +46,7 @@ class CppGenerator(Generator):
             output_dir = output_dir or os.path.dirname(include_dir) or "."
 
         handlers = kwargs.get("handlers", "none")
-        model = build_protocol_model(protocol)
+        model: ProtocolModel = kwargs.get("model") or build_protocol_model(protocol)
         env = Environment(
             loader=FileSystemLoader(self.template_folder),
             trim_blocks=True,
@@ -35,6 +55,82 @@ class CppGenerator(Generator):
 
         os.makedirs(include_dir, exist_ok=True)
         os.makedirs(source_dir, exist_ok=True)
+        self.logger.debug("C++ output: include=%s, src=%s", include_dir, source_dir)
+
+        type_count = len(model.registry.named_types())
+        command_count = len(model.regular_commands)
+        telemetry_count = len(model.telemetry)
+
+        self._render_section(
+            env,
+            model,
+            "pack utilities",
+            [("pack.h.j2", os.path.join(include_dir, "pack.h"))],
+        )
+        self._render_section(
+            env,
+            model,
+            f"types ({type_count})",
+            [
+                ("types.h.j2", os.path.join(include_dir, "types.h")),
+                ("types.cpp.j2", os.path.join(source_dir, "types.cpp")),
+            ],
+        )
+        self._render_section(
+            env,
+            model,
+            "results",
+            [
+                ("results.h.j2", os.path.join(include_dir, "results.h")),
+                ("results.cpp.j2", os.path.join(source_dir, "results.cpp")),
+            ],
+        )
+        self._render_section(
+            env,
+            model,
+            f"telemetry ({telemetry_count})",
+            [
+                ("telemetry.h.j2", os.path.join(include_dir, "telemetry.h")),
+                ("telemetry.cpp.j2", os.path.join(source_dir, "telemetry.cpp")),
+            ],
+        )
+        self._render_section(
+            env,
+            model,
+            "telemetry requests",
+            [("requests.h.j2", os.path.join(include_dir, "requests.h"))],
+        )
+        self._render_section(
+            env,
+            model,
+            f"commands ({command_count})",
+            [
+                ("commands.h.j2", os.path.join(include_dir, "commands.h")),
+                ("commands.cpp.j2", os.path.join(source_dir, "commands.cpp")),
+            ],
+        )
+
+        handler_outputs = [("handlers.h.j2", os.path.join(include_dir, "handlers.h"))]
+        if handlers == "stub":
+            handler_outputs.append(("handlers.cpp.j2", os.path.join(source_dir, "handlers.cpp")))
+        handler_label = "handlers (stub)" if handlers == "stub" else "handlers (declarations only)"
+        self._render_section(env, model, handler_label, handler_outputs)
+
+        self._render_section(
+            env,
+            model,
+            "server",
+            [
+                ("server.h.j2", os.path.join(include_dir, "server.h")),
+                ("server.cpp.j2", os.path.join(source_dir, "server.cpp")),
+            ],
+        )
+        self._render_section(
+            env,
+            model,
+            "protocol umbrella header",
+            [("protocol.h.j2", os.path.join(include_dir, "protocol.h"))],
+        )
 
         source_files = [
             "types.cpp",
@@ -46,32 +142,6 @@ class CppGenerator(Generator):
         if handlers == "stub":
             source_files.insert(4, "handlers.cpp")
 
-        outputs = [
-            ("pack.h.j2", os.path.join(include_dir, "pack.h")),
-            ("types.h.j2", os.path.join(include_dir, "types.h")),
-            ("types.cpp.j2", os.path.join(source_dir, "types.cpp")),
-            ("results.h.j2", os.path.join(include_dir, "results.h")),
-            ("results.cpp.j2", os.path.join(source_dir, "results.cpp")),
-            ("telemetry.h.j2", os.path.join(include_dir, "telemetry.h")),
-            ("telemetry.cpp.j2", os.path.join(source_dir, "telemetry.cpp")),
-            ("requests.h.j2", os.path.join(include_dir, "requests.h")),
-            ("commands.h.j2", os.path.join(include_dir, "commands.h")),
-            ("commands.cpp.j2", os.path.join(source_dir, "commands.cpp")),
-            ("handlers.h.j2", os.path.join(include_dir, "handlers.h")),
-            ("server.h.j2", os.path.join(include_dir, "server.h")),
-            ("server.cpp.j2", os.path.join(source_dir, "server.cpp")),
-            ("protocol.h.j2", os.path.join(include_dir, "protocol.h")),
-        ]
-        if handlers == "stub":
-            outputs.insert(
-                11,
-                ("handlers.cpp.j2", os.path.join(source_dir, "handlers.cpp")),
-            )
-
-        for template_name, path in outputs:
-            rendered = env.get_template(template_name).render(model=model)
-            with open(path, "w", encoding="utf-8") as file:
-                file.write(rendered)
-            self.logger.info(f"C++ файл сгенерирован: {path}")
-
         write_cmake_manifest(output_dir, include_dir, source_files, "cpp")
+        log_file_written(self.logger, os.path.join(output_dir, "heimdall_targets.cmake"))
+        self.logger.info("CMake manifest written successfully")

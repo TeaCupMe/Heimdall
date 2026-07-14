@@ -7,7 +7,11 @@ class Generator:
     
     def __init__(self, template_folder):
         self.template_folder = template_folder
-        self.logger = logging.getLogger(__name__)
+        self._logger = logging.getLogger(self.__class__.__module__)
+
+    @property
+    def logger(self) -> logging.Logger:
+        return self._logger
         
     def generate(self, protocol, *args, **kwargs):
         logger = logging.getLogger(__name__)
