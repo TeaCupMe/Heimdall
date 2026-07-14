@@ -15,6 +15,7 @@ namespace hm::{{ model.module_name }}::commands {
 {% for cmd in model.regular_commands %}
 struct {{ cmd.name }} {
     static constexpr uint8_t CODE = {{ cmd.code }};
+    static constexpr size_t REQUEST_FRAME_SIZE = 1 + {{ cmd.params_wire_size }};
 
     struct Params {
 {% for field in cmd.params %}
@@ -31,6 +32,7 @@ struct {{ cmd.name }} {
         {{ field.type.cpp_qualified_member_decl(field.name) }}
 {% endfor %}
 
+        static constexpr size_t kWireSize = {{ cmd.response_wire_size }};
         uint8_t serialize(uint8_t* buf) const;
         void deserialize(const uint8_t* buf);
     }{% if cmd.response %} __attribute__((packed)){% endif %};

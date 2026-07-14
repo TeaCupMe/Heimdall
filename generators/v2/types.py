@@ -203,6 +203,7 @@ class StructType(Type):
             lines.append(f"    {fld.type.cpp_member_decl(fld.name)}")
         if self.fields:
             lines.append("")
+            lines.append(f"    static constexpr size_t kWireSize = {self.size()};")
         lines.append("    uint8_t serialize(uint8_t* buf) const;")
         lines.append("    void deserialize(const uint8_t* buf);")
         if self.fields:
@@ -289,6 +290,7 @@ class ArrayType(Type):
             f"    {self.base.c_type_name()} data[{self.length}];",
             "",
             f"    static constexpr size_t LENGTH = {self.length};",
+            f"    static constexpr size_t kWireSize = {self.size()};",
             "    uint8_t serialize(uint8_t* buf) const;",
             "    void deserialize(const uint8_t* buf);",
             "} __attribute__((packed));",

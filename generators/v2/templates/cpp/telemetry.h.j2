@@ -13,7 +13,7 @@
 namespace hm::{{ model.module_name }}::telemetry {
 
 {% for telem in model.telemetry %}
-{{ struct_with_methods(telem.name, telem.fields, true) }}
+{{ struct_with_methods(telem.name, telem.fields, telem.wire_size, true) }}
 
 {% endfor %}
 } // namespace hm::{{ model.module_name }}::telemetry

@@ -15,6 +15,7 @@ namespace hm::{{ model.module_name }}::requests {
 {% for cmd in model.telemetry_requests %}
 struct {{ cmd.name }} {
     static constexpr uint8_t CODE = {{ cmd.code }};
+    static constexpr size_t REQUEST_FRAME_SIZE = 1;
     using Response = telemetry::{{ cmd.telemetry_name }};
     using Result = std::variant<Response, ::hm::{{ model.module_name }}::Error>;
 };
