@@ -1,0 +1,36 @@
+/**
+ * Автоматически сгенерированный сервер протокола v{{ model.protocol_version }}.
+ * Модуль: {{ model.module_name }} {{ model.module_version }}
+ * Не редактируйте вручную.
+ */
+#ifndef HM_{{ model.module_name.upper() }}_SERVER_H
+#define HM_{{ model.module_name.upper() }}_SERVER_H
+
+#include "handlers.h"
+#include <stddef.h>
+#include <stdint.h>
+
+namespace hm::{{ model.module_name }} {
+
+class Protocol {
+public:
+    static constexpr size_t kMaxReplyFrameSize = {{ model.max_reply_frame_size }};
+
+    /**
+     * Разобрать один кадр [code][params...] и вызвать обработчик.
+     * Ответ пишется в out: [code][status][payload...].
+     * @return число записанных в out байт, либо 0 при ошибке
+     *         (неполный кадр, неизвестный code, out слишком мал).
+     */
+    static size_t process(
+        const uint8_t* in,
+        size_t in_len,
+        uint8_t* out,
+        size_t out_len);
+
+    static size_t request_frame_size(uint8_t code);
+};
+
+} // namespace hm::{{ model.module_name }}
+
+#endif // HM_{{ model.module_name.upper() }}_SERVER_H

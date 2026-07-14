@@ -1,0 +1,43 @@
+/**
+ * Автоматически сгенерированные типы результата протокола v{{ model.protocol_version }}.
+ * Модуль: {{ model.module_name }} {{ model.module_version }}
+ * Не редактируйте вручную.
+ */
+#ifndef HM_{{ model.module_name.upper() }}_RESULTS_H
+#define HM_{{ model.module_name.upper() }}_RESULTS_H
+
+#include <stdint.h>
+#include <stddef.h>
+
+namespace hm::{{ model.module_name }} {
+
+struct Ok {
+    static constexpr size_t WIRE_SIZE = 0;
+
+    uint8_t serialize(uint8_t* buf) const {
+        (void)buf;
+        return 0;
+    }
+
+    void deserialize(const uint8_t* buf) {
+        (void)buf;
+    }
+};
+
+struct Error {
+    uint8_t code = 0;
+
+    static constexpr size_t WIRE_SIZE = 1;
+
+    uint8_t serialize(uint8_t* buf) const;
+    void deserialize(const uint8_t* buf);
+};
+
+enum class ReplyStatus : uint8_t {
+    Success = 0,
+    Failure = 1,
+};
+
+} // namespace hm::{{ model.module_name }}
+
+#endif // HM_{{ model.module_name.upper() }}_RESULTS_H

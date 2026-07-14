@@ -6,7 +6,9 @@
 #ifndef HM_{{ model.module_name.upper() }}_REQUESTS_H
 #define HM_{{ model.module_name.upper() }}_REQUESTS_H
 
+#include "results.h"
 #include "telemetry.h"
+#include <variant>
 
 namespace hm::{{ model.module_name }}::requests {
 
@@ -14,6 +16,7 @@ namespace hm::{{ model.module_name }}::requests {
 struct {{ cmd.name }} {
     static constexpr uint8_t CODE = {{ cmd.code }};
     using Response = telemetry::{{ cmd.telemetry_name }};
+    using Result = std::variant<Response, ::hm::{{ model.module_name }}::Error>;
 };
 
 {% endfor %}

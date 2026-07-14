@@ -38,6 +38,10 @@ class ResolvedCommand:
             return f"Get{self.name}"
         return self.name
 
+    @property
+    def uses_ok_response(self) -> bool:
+        return not self.is_telemetry_get and not self.response
+
 
 @dataclass
 class ResolvedTelemetry:
@@ -70,6 +74,34 @@ class ProtocolModel:
     @property
     def regular_commands(self) -> list[ResolvedCommand]:
         return [cmd for cmd in self.commands if not cmd.is_telemetry_get]
+
+    @property
+    def max_params_size(self) -> int:
+        sizes = [cmd.params_wire_size for cmd in self.commands]
+        return max(sizes) if sizes else 0
+
+    @property
+    def max_response_size(self) -> int:
+        sizes = [1]  # Error payload
+        for cmd in self.regular_commands:
+            sizes.append(0 if cmd.uses_ok_response else cmd.response_wire_size)
+        for telem in self.telemetry:
+            sizes.append(telem.wire_size)
+        return max(sizes)
+
+    @property
+    def max_request_frame_size(self) -> int:
+        """code + params"""
+        return 1 + self.max_params_size
+
+    @property
+    def max_reply_frame_size(self) -> int:
+        """code + status + payload"""
+        return 2 + self.max_response_size
+
+    @property
+    def input_buffer_size(self) -> int:
+        return max(256, self.max_request_frame_size * 4)
 
 
 def _resolve_fields(registry: TypeRegistry, fields: list[dict] | None, context: str) -> list[ResolvedField]:

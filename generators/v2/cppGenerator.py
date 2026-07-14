@@ -32,11 +32,17 @@ class CppGenerator(Generator):
         outputs = (
             ("types.h.j2", os.path.join(out_dir, "types.h")),
             ("types.cpp.j2", os.path.join(source_dir, "types.cpp")),
+            ("results.h.j2", os.path.join(out_dir, "results.h")),
+            ("results.cpp.j2", os.path.join(source_dir, "results.cpp")),
             ("telemetry.h.j2", os.path.join(out_dir, "telemetry.h")),
             ("telemetry.cpp.j2", os.path.join(source_dir, "telemetry.cpp")),
             ("requests.h.j2", os.path.join(out_dir, "requests.h")),
             ("commands.h.j2", os.path.join(out_dir, "commands.h")),
             ("commands.cpp.j2", os.path.join(source_dir, "commands.cpp")),
+            ("handlers.h.j2", os.path.join(out_dir, "handlers.h")),
+            ("handlers.cpp.j2", os.path.join(source_dir, "handlers.cpp")),
+            ("server.h.j2", os.path.join(out_dir, "server.h")),
+            ("server.cpp.j2", os.path.join(source_dir, "server.cpp")),
             ("protocol.h.j2", os.path.join(out_dir, "protocol.h")),
         )
 

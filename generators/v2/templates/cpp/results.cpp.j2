@@ -1,0 +1,19 @@
+/**
+ * Автоматически сгенерированная реализация типов результата.
+ * Не редактируйте вручную.
+ */
+#include "results.h"
+#include <cstring>
+
+namespace hm::{{ model.module_name }} {
+
+uint8_t Error::serialize(uint8_t* buf) const {
+    buf[0] = code;
+    return WIRE_SIZE;
+}
+
+void Error::deserialize(const uint8_t* buf) {
+    code = buf[0];
+}
+
+} // namespace hm::{{ model.module_name }}

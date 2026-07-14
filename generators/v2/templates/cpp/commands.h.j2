@@ -6,14 +6,15 @@
 #ifndef HM_{{ model.module_name.upper() }}_COMMANDS_H
 #define HM_{{ model.module_name.upper() }}_COMMANDS_H
 
+#include "results.h"
 #include "types.h"
+#include <variant>
 
 namespace hm::{{ model.module_name }}::commands {
 
 {% for cmd in model.regular_commands %}
 struct {{ cmd.name }} {
     static constexpr uint8_t CODE = {{ cmd.code }};
-{% if cmd.params %}
 
     struct Params {
 {% for field in cmd.params %}
@@ -24,7 +25,6 @@ struct {{ cmd.name }} {
         uint8_t serialize(uint8_t* buf) const;
         void deserialize(const uint8_t* buf);
     };
-{% endif %}
 {% if cmd.response %}
 
     struct Response {
@@ -36,7 +36,12 @@ struct {{ cmd.name }} {
         uint8_t serialize(uint8_t* buf) const;
         void deserialize(const uint8_t* buf);
     };
+{% else %}
+
+    using Response = ::hm::{{ model.module_name }}::Ok;
 {% endif %}
+
+    using Result = std::variant<Response, ::hm::{{ model.module_name }}::Error>;
 };
 
 {% endfor %}
@@ -44,6 +49,7 @@ uint8_t serialize_params(uint8_t cmd_code, const void* params, uint8_t* buf);
 void deserialize_params(uint8_t cmd_code, const uint8_t* buf, void* params);
 uint8_t serialize_response(uint8_t cmd_code, const void* response, uint8_t* buf);
 void deserialize_response(uint8_t cmd_code, const uint8_t* buf, void* response);
+size_t request_frame_size(uint8_t cmd_code);
 
 } // namespace hm::{{ model.module_name }}::commands
 

@@ -1,0 +1,34 @@
+/**
+ * Автоматически сгенерированные обработчики протокола v{{ model.protocol_version }}.
+ * Модуль: {{ model.module_name }} {{ model.module_version }}
+ * Не редактируйте вручную.
+ *
+ * Weak-реализации по умолчанию возвращают Error{0xFF} (не реализовано).
+ * Переопределите нужные перегрузки handle() в своём коде без weak.
+ */
+#ifndef HM_{{ model.module_name.upper() }}_HANDLERS_H
+#define HM_{{ model.module_name.upper() }}_HANDLERS_H
+
+#include "commands.h"
+#include "requests.h"
+
+#ifndef HM_WEAK_IMPL
+#if defined(__GNUC__) || defined(__clang__)
+#define HM_WEAK_IMPL __attribute__((weak))
+#else
+#define HM_WEAK_IMPL
+#endif
+#endif
+
+namespace hm::{{ model.module_name }} {
+
+{% for cmd in model.regular_commands %}
+commands::{{ cmd.name }}::Result handle(const commands::{{ cmd.name }}::Params& request);
+{% endfor %}
+{% for cmd in model.telemetry_requests %}
+requests::{{ cmd.name }}::Result handle(const requests::{{ cmd.name }}& request);
+{% endfor %}
+
+} // namespace hm::{{ model.module_name }}
+
+#endif // HM_{{ model.module_name.upper() }}_HANDLERS_H

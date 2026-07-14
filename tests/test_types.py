@@ -123,11 +123,17 @@ class GenerationTests(unittest.TestCase):
         for name in (
             "types.h",
             "types.cpp",
+            "results.h",
+            "results.cpp",
             "telemetry.h",
             "telemetry.cpp",
             "requests.h",
             "commands.h",
             "commands.cpp",
+            "handlers.h",
+            "handlers.cpp",
+            "server.h",
+            "server.cpp",
             "protocol.h",
         ):
             self.assertTrue(os.path.exists(f"generated/v2/cpp/{name}"), name)
@@ -142,11 +148,29 @@ class GenerationTests(unittest.TestCase):
         self.assertIn("namespace hm::test_stnd::requests", requests_header)
         self.assertIn("struct Version {", requests_header)
         self.assertIn("using Response = telemetry::Version;", requests_header)
+        self.assertIn("std::variant", requests_header)
 
         with open("generated/v2/cpp/commands.h", encoding="utf-8") as file:
             commands_header = file.read()
         self.assertIn("namespace hm::test_stnd::commands", commands_header)
         self.assertIn("struct GpioRead {", commands_header)
+        self.assertIn("using Response = ::hm::test_stnd::Ok;", commands_header)
+        self.assertIn("using Result = std::variant<Response, ::hm::test_stnd::Error>;", commands_header)
+
+        with open("generated/v2/cpp/server.h", encoding="utf-8") as file:
+            server_header = file.read()
+        self.assertIn("class Protocol", server_header)
+        self.assertIn("static size_t process(", server_header)
+        self.assertNotIn("feed(", server_header)
+        self.assertNotIn("input_buffer_", server_header)
+
+        with open("generated/v2/cpp/handlers.h", encoding="utf-8") as file:
+            handlers_hdr = file.read()
+        self.assertIn("__attribute__((weak))", handlers_hdr)
+
+        with open("generated/v2/cpp/handlers.cpp", encoding="utf-8") as file:
+            handlers_src = file.read()
+        self.assertIn("HM_WEAK_IMPL", handlers_src)
 
 
 if __name__ == "__main__":
