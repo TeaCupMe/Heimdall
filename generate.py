@@ -25,6 +25,20 @@ def _configure_logging(verbose: bool = False) -> None:
     coloredlogs.install(level=level)
 
 
+LEGACY_GENERATE_FLAGS = {
+    "--yaml",
+    "--cpp",
+    "--c-output",
+    "--py-output",
+    "--h-output",
+    "--lang",
+    "--output",
+    "--handlers",
+    "--protocol-version",
+    "--create-dirs",
+}
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Heimdall protocol code generator",
@@ -34,7 +48,9 @@ def _build_parser() -> argparse.ArgumentParser:
         action="version",
         version=f"Heimdall {package_version()}",
     )
-    parser.add_argument(
+
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument(
         "-v",
         "--verbose",
         action="store_true",
@@ -43,7 +59,11 @@ def _build_parser() -> argparse.ArgumentParser:
 
     subparsers = parser.add_subparsers(dest="command")
 
-    generate_parser = subparsers.add_parser("generate", help="Generate protocol sources")
+    generate_parser = subparsers.add_parser(
+        "generate",
+        help="Generate protocol sources",
+        parents=[common],
+    )
     generate_parser.add_argument("--yaml", required=True, help="Path to protocol YAML")
     generate_parser.add_argument(
         "--lang",
@@ -71,7 +91,11 @@ def _build_parser() -> argparse.ArgumentParser:
     generate_parser.add_argument("--h-output", help=argparse.SUPPRESS)
     generate_parser.add_argument("--create-dirs", action="store_true", help=argparse.SUPPRESS)
 
-    validate_parser = subparsers.add_parser("validate", help="Validate protocol YAML")
+    validate_parser = subparsers.add_parser(
+        "validate",
+        help="Validate protocol YAML",
+        parents=[common],
+    )
     validate_parser.add_argument("--yaml", required=True, help="Path to protocol YAML")
     validate_parser.add_argument(
         "--protocol-version",
@@ -87,7 +111,7 @@ def _normalize_argv(argv: list[str]) -> list[str]:
         return argv
     if argv[0] in ("generate", "validate"):
         return argv
-    if argv[0].startswith("-"):
+    if argv[0] in LEGACY_GENERATE_FLAGS:
         return ["generate", *argv]
     return argv
 

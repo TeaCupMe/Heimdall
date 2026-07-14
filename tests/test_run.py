@@ -61,6 +61,27 @@ class CliTests(unittest.TestCase):
             text=True,
         )
 
+    def test_cli_version(self):
+        result = self._run("--version")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Heimdall", result.stdout)
+
+    def test_cli_verbose_flag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self._run(
+                "generate",
+                "--yaml",
+                "protocol/protocol_v2.yaml",
+                "--lang",
+                "cpp",
+                "--output",
+                tmp,
+                "--handlers",
+                "stub",
+                "--verbose",
+            )
+            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+
     def test_cli_validate(self):
         result = self._run("validate", "--yaml", "protocol/protocol_v2.yaml")
         self.assertEqual(result.returncode, 0, result.stderr)
