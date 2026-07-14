@@ -30,6 +30,7 @@ class CGenerator(Generator):
             os.makedirs(os.path.dirname(source_path), exist_ok=True)
 
         outputs = (
+            ("pack.h.j2", os.path.join(out_dir, "pack.h")),
             ("types.h.j2", os.path.join(out_dir, "types.h")),
             ("types.c.j2", os.path.join(os.path.dirname(source_path) or ".", "types.c")),
             ("protocol.h.j2", f"{header_path}.h"),

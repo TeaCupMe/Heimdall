@@ -118,7 +118,16 @@ class GenerationTests(unittest.TestCase):
         self.assertTrue(os.path.exists("generated/v2/python/test_stnd/types.py"))
         self.assertTrue(os.path.exists("generated/v2/python/test_stnd/protocol.py"))
         self.assertTrue(os.path.exists("generated/v2/c/types.h"))
+        self.assertTrue(os.path.exists("generated/v2/c/pack.h"))
         self.assertTrue(os.path.exists("generated/v2/c/test_stnd.h"))
+
+        with open("generated/v2/c/pack.h", encoding="utf-8") as file:
+            c_pack_header = file.read()
+        self.assertIn("pack_uint8", c_pack_header)
+
+        with open("generated/v2/c/test_stnd.c", encoding="utf-8") as file:
+            c_protocol_src = file.read()
+        self.assertIn('#include "pack.h"', c_protocol_src)
 
         for name in (
             "pack.h",
