@@ -20,6 +20,11 @@ from generators.run import (
 )
 
 
+def _configure_logging(verbose: bool = False) -> None:
+    level = logging.DEBUG if verbose else logging.INFO
+    coloredlogs.install(level=level)
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Heimdall protocol code generator",
@@ -28,6 +33,12 @@ def _build_parser() -> argparse.ArgumentParser:
         "--version",
         action="version",
         version=f"Heimdall {package_version()}",
+    )
+    parser.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="Debug logging",
     )
 
     subparsers = parser.add_subparsers(dest="command")
@@ -109,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("the following arguments are required: command (generate or validate)")
 
     logger = logging.getLogger(__name__)
-    coloredlogs.install(level="INFO", logger=logger)
+    _configure_logging(verbose=args.verbose)
 
     try:
         if args.command == "validate":
@@ -132,6 +143,13 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         _resolve_generate_args(args)
+        module = load_protocol(args.yaml)["module"]
+        logger.info(
+            "Generating %s protocol for module %s %s",
+            args.lang,
+            module["name"],
+            module.get("version", ""),
+        )
         generate_protocol(
             args.yaml,
             args.lang,
@@ -139,6 +157,7 @@ def main(argv: list[str] | None = None) -> int:
             handlers=args.handlers,
             protocol_version=args.protocol_version,
         )
+        logger.info("Generation complete.")
         return 0
     except (ValueError, FileNotFoundError) as exc:
         logger.error("%s", exc)

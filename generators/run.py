@@ -89,6 +89,14 @@ def generate_protocol(
 
     validate_protocol(protocol)
     module_name = protocol["module"]["name"]
+    module_version = protocol["module"].get("version", "")
+    logger.info(
+        "Generating protocol v%s for module %s %s (%s)",
+        protocol["protocol_version"],
+        module_name,
+        module_version,
+        lang,
+    )
     generator = getGenerator(major, lang)
     kwargs = resolve_output_paths(output_dir, lang, module_name)
     kwargs["handlers"] = handlers
