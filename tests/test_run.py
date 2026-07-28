@@ -86,6 +86,18 @@ class CliTests(unittest.TestCase):
         result = self._run("validate", "--yaml", "protocol/protocol_v2.yaml")
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_descriptor_demo_script(self):
+        result = subprocess.run(
+            [sys.executable, "examples/descriptor-demo/run_demo.py"],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertIn("fetch roundtrip OK", result.stdout)
+        self.assertTrue(
+            os.path.isfile("examples/descriptor-demo/build/generated/include/protocol_descriptor.bin")
+        )
+
     def test_cli_generate_cpp(self):
         with tempfile.TemporaryDirectory() as tmp:
             result = self._run(

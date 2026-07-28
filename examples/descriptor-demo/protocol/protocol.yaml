@@ -1,0 +1,37 @@
+protocol_version: 2.0
+
+module:
+  name: sensor_node
+  version: 1.0
+
+types:
+  - name: Sample
+    kind: struct
+    fields:
+      - { name: temperature, type: float, description: "Celsius" }
+      - { name: humidity, type: float, description: "Percent" }
+
+  - name: SampleBuffer
+    kind: array
+    base: float
+    len: 8
+
+telemetry:
+  - name: DeviceInfo
+    description: "Static device information"
+    fields:
+      - { name: module, type: uint8_t, description: "Hardware revision" }
+
+commands:
+  - name: Reset
+    description: "Soft reset"
+
+  - name: ReadSample
+    description: "Read one sensor sample"
+    response:
+      - { name: sample, type: Sample }
+
+  - name: SetInterval
+    description: "Set sampling interval"
+    params:
+      - { name: interval_ms, type: uint32_t, description: "Period in milliseconds" }

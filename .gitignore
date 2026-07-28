@@ -10,8 +10,9 @@ __pycache__/
 venv/
 env/
 
-# PyInstaller
+# PyInstaller / local example builds
 build/
+build-fw/
 dist/
 *.manifest
 

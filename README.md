@@ -127,7 +127,7 @@ include(${HEIMDALL_ROOT}/cmake/Heimdall.cmake)
 
 ## Пример
 
-См. [examples/minimal-firmware](examples/minimal-firmware).
+См. [examples/minimal-firmware](examples/minimal-firmware) и [examples/descriptor-demo](examples/descriptor-demo) (HPD: embed + decode на хосте).
 
 ## Зависимости
 
