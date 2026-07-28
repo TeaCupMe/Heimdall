@@ -8,6 +8,7 @@ import logging
 import sys
 
 import coloredlogs
+import yaml
 
 from generators.run import (
     HANDLERS_MODES,
@@ -103,6 +104,17 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Expected major protocol version from YAML",
     )
 
+    decode_parser = subparsers.add_parser(
+        "decode-hpd",
+        help="Decode an HPD binary blob to YAML",
+        parents=[common],
+    )
+    decode_parser.add_argument("--input", required=True, help="Path to HPD .bin file")
+    decode_parser.add_argument(
+        "--output",
+        help="Write restored protocol YAML (stdout if omitted)",
+    )
+
     return parser
 
 
@@ -141,12 +153,26 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command is None:
-        parser.error("the following arguments are required: command (generate or validate)")
+        parser.error("the following arguments are required: command (generate, validate, or decode-hpd)")
 
     logger = logging.getLogger(__name__)
     _configure_logging(verbose=args.verbose)
 
     try:
+        if args.command == "decode-hpd":
+            from generators.v2.descriptor import decode_protocol
+
+            blob = open(args.input, "rb").read()
+            protocol = decode_protocol(blob)
+            text = yaml.dump(protocol, allow_unicode=True, sort_keys=False)
+            if args.output:
+                with open(args.output, "w", encoding="utf-8") as file:
+                    file.write(text)
+                logger.info("Decoded HPD written to %s", args.output)
+            else:
+                sys.stdout.write(text)
+            return 0
+
         if args.command == "validate":
             protocol = load_protocol(args.yaml)
             if args.protocol_version is not None:
