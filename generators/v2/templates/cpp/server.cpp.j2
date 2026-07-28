@@ -10,6 +10,8 @@
 {% if entries.append("requests::" ~ cmd.name) %}{% endif %}
 {% endfor %}
 #include "server.h"
+#include "protocol_descriptor.h"
+#include "pack.h"
 
 #include <type_traits>
 #include <variant>
@@ -93,6 +95,12 @@ size_t dispatch(uint8_t code, const uint8_t* in, size_t in_len, uint8_t* out, si
 } // namespace
 
 size_t Protocol::request_frame_size(uint8_t code) {
+    if (code == descriptor::kInfoCode) {
+        return 1;
+    }
+    if (code == descriptor::kChunkCode) {
+        return 6;
+    }
     return frame_size_for<
 {% for entry in entries %}
         {{ entry }}{% if not loop.last %},{% endif %}
@@ -110,6 +118,17 @@ size_t Protocol::process(
         return 0;
     }
     const uint8_t code = in[0];
+    if (code == descriptor::kInfoCode) {
+        return descriptor::process_info(out, out_len);
+    }
+    if (code == descriptor::kChunkCode) {
+        if (in_len < 6) {
+            return 0;
+        }
+        const uint32_t offset = unpack_uint32(in + 1);
+        const uint8_t max_len = in[5];
+        return descriptor::process_chunk(offset, max_len, out, out_len);
+    }
     const size_t need = request_frame_size(code);
     if (need == 0 || in_len < need) {
         return 0;

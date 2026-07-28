@@ -109,3 +109,20 @@ def log_section_done(logger: logging.Logger, section: str, file_count: int) -> N
 
 def log_file_written(logger: logging.Logger, path: str | Path) -> None:
     logger.debug("Wrote %s", path)
+
+
+from generators.v2.descriptor import describe_container
+
+
+def log_descriptor_size(logger: logging.Logger, blob: bytes) -> None:
+    info = describe_container(blob)
+    version = info["container_version"]
+    if info["compressed"]:
+        logger.info(
+            "HPD binary descriptor: %d bytes (v%d zlib, %d bytes uncompressed)",
+            info["total_size"],
+            version,
+            info["uncompressed_size"],
+        )
+    else:
+        logger.info("HPD binary descriptor: %d bytes (v%d)", info["total_size"], version)

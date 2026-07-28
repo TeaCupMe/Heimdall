@@ -4,7 +4,8 @@ from jinja2 import Environment, FileSystemLoader
 
 from generators.Generator import Generator
 from generators.cmake_manifest import write_cmake_manifest
-from generators.v2.log_utils import log_file_written, log_section_done, log_section_start
+from generators.v2.descriptor import encode_protocol_model, render_descriptor_header
+from generators.v2.log_utils import log_descriptor_size, log_file_written, log_section_done, log_section_start
 from generators.v2.model import ProtocolModel, build_protocol_model
 
 
@@ -26,6 +27,18 @@ class CGenerator(Generator):
         for template_name, path in outputs:
             self._render(env, model, template_name, path)
         log_section_done(self.logger, section, len(outputs))
+
+    def _write_protocol_descriptor(self, model: ProtocolModel, include_dir: str) -> None:
+        blob = encode_protocol_model(model, include_descriptions=True)
+        log_descriptor_size(self.logger, blob)
+        bin_path = os.path.join(include_dir, "protocol_descriptor.bin")
+        header_path = os.path.join(include_dir, "protocol_descriptor.h")
+        with open(bin_path, "wb") as file:
+            file.write(blob)
+        with open(header_path, "w", encoding="utf-8") as file:
+            file.write(render_descriptor_header(blob, module_name=model.module_name))
+        log_file_written(self.logger, bin_path)
+        log_file_written(self.logger, header_path)
 
     def generate(self, protocol: dict, *args, **kwargs):
         include_dir = kwargs.get("include_dir")
@@ -92,6 +105,9 @@ class CGenerator(Generator):
                 ("protocol.c.j2", module_source),
             ],
         )
+        log_section_start(self.logger, "protocol descriptor (HPD)")
+        self._write_protocol_descriptor(model, include_dir)
+        log_section_done(self.logger, "protocol descriptor (HPD)", 2)
 
         source_files = ["types.c", f"{model.module_name}.c"]
         write_cmake_manifest(output_dir, include_dir, source_files, "c")

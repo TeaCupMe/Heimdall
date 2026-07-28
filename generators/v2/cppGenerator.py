@@ -5,7 +5,8 @@ from jinja2 import Environment, FileSystemLoader
 
 from generators.Generator import Generator
 from generators.cmake_manifest import write_cmake_manifest
-from generators.v2.log_utils import log_file_written, log_section_done, log_section_start
+from generators.v2.descriptor import encode_protocol_model, render_descriptor_header
+from generators.v2.log_utils import log_descriptor_size, log_file_written, log_section_done, log_section_start
 from generators.v2.model import ProtocolModel, build_protocol_model
 
 
@@ -27,6 +28,27 @@ class CppGenerator(Generator):
         for template_name, path in outputs:
             self._render(env, model, template_name, path)
         log_section_done(self.logger, section, len(outputs))
+
+    def _write_protocol_descriptor(
+        self,
+        env: Environment,
+        model: ProtocolModel,
+        include_dir: str,
+        source_dir: str,
+    ) -> None:
+        blob = encode_protocol_model(model, include_descriptions=True)
+        log_descriptor_size(self.logger, blob)
+        bin_path = os.path.join(include_dir, "protocol_descriptor.bin")
+        header_path = os.path.join(include_dir, "protocol_descriptor.h")
+        source_path = os.path.join(source_dir, "protocol_descriptor.cpp")
+        with open(bin_path, "wb") as file:
+            file.write(blob)
+        with open(header_path, "w", encoding="utf-8") as file:
+            file.write(render_descriptor_header(blob, module_name=model.module_name))
+        self._render(env, model, "protocol_descriptor.cpp.j2", source_path)
+        log_file_written(self.logger, bin_path)
+        log_file_written(self.logger, header_path)
+        log_file_written(self.logger, source_path)
 
     def generate(self, protocol: dict, *args, **kwargs):
         include_dir = kwargs.get("include_dir")
@@ -131,12 +153,16 @@ class CppGenerator(Generator):
             "protocol umbrella header",
             [("protocol.h.j2", os.path.join(include_dir, "protocol.h"))],
         )
+        log_section_start(self.logger, "protocol descriptor (HPD)")
+        self._write_protocol_descriptor(env, model, include_dir, source_dir)
+        log_section_done(self.logger, "protocol descriptor (HPD)", 3)
 
         source_files = [
             "types.cpp",
             "results.cpp",
             "telemetry.cpp",
             "commands.cpp",
+            "protocol_descriptor.cpp",
             "server.cpp",
         ]
         if handlers == "stub":

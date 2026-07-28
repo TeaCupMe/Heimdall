@@ -114,6 +114,7 @@ class CompileGeneratedTests(unittest.TestCase):
             "results.cpp",
             "telemetry.cpp",
             "commands.cpp",
+            "protocol_descriptor.cpp",
             "handlers.cpp",
             "server.cpp",
         ]
