@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 
 from generators.v2.types import ResolvedField, TypeRegistry
 
+_RESERVED_DESCRIPTOR_CODES = frozenset({0xFE, 0xFF})
+
 
 @dataclass
 class ResolvedCommand:
@@ -96,8 +98,15 @@ class ProtocolModel:
 
     @property
     def max_reply_frame_size(self) -> int:
-        """code + status + payload"""
-        return 2 + self.max_response_size
+        """code + status + payload (includes HPD meta-command replies)."""
+        # Application replies: [code][status][payload]
+        app_reply = 2 + self.max_response_size
+        # HPD Info: [code][status][size u32][crc u32][format u8] = 11
+        hpd_info_reply = 11
+        # HPD Chunk needs room for header + at least a few payload bytes.
+        # Keep the overall reply size at least large enough for Info;
+        # chunk payload is then (max_reply - 7).
+        return max(app_reply, hpd_info_reply)
 
     @property
     def input_buffer_size(self) -> int:
@@ -196,6 +205,12 @@ def _validate_protocol_model(model: ProtocolModel) -> None:
     for cmd in model.commands:
         if cmd.code < 0 or cmd.code > 255:
             raise ValueError(f"Command '{cmd.name}' code {cmd.code} is out of range [0, 255]")
+
+        if cmd.code in _RESERVED_DESCRIPTOR_CODES:
+            raise ValueError(
+                f"Command '{cmd.name}' uses reserved descriptor code {cmd.code} "
+                f"(0x{cmd.code:02X} is reserved for HPD meta-commands)"
+            )
 
         if cmd.code in codes:
             raise ValueError(
