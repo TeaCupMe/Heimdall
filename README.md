@@ -129,6 +129,10 @@ include(${HEIMDALL_ROOT}/cmake/Heimdall.cmake)
 
 См. [examples/minimal-firmware](examples/minimal-firmware) и [examples/descriptor-demo](examples/descriptor-demo) (HPD: embed + decode на хосте).
 
+## Документация
+
+Подробнее: [doc/](doc/) — архитектура, использование, идеи сценариев, HPD и wire-формат.
+
 ## Зависимости
 
 - Python 3.10+
