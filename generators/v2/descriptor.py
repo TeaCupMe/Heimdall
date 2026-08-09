@@ -6,7 +6,7 @@ import struct
 import zlib
 
 from generators.v2.model import ProtocolModel, build_protocol_model
-from generators.v2.types import ArrayType, StructType, normalize_type_name
+from generators.v2.types import ArrayType, EnumType, StructType, normalize_type_name
 
 HPD_MAGIC_V1 = b"HPD\x01"
 HPD_MAGIC_V2 = b"HPD\x02"
@@ -25,6 +25,7 @@ HPD_FLAG_ZLIB = 1 << 1
 
 TYPE_KIND_STRUCT = 1
 TYPE_KIND_ARRAY = 2
+TYPE_KIND_ENUM = 3
 
 TYPE_REF_PRIMITIVE = 0x8000
 NO_STRING = 0xFFFF
@@ -133,11 +134,15 @@ def _collect_strings(protocol: dict, include_descriptions: bool) -> list[str]:
 
     for type_def in protocol.get("types") or []:
         _intern(strings, type_def["name"])
-        if type_def.get("kind") == "struct":
+        kind = type_def.get("kind")
+        if kind == "struct":
             for field in type_def.get("fields") or []:
                 _intern(strings, field["name"])
                 if include_descriptions and field.get("description"):
                     _intern(strings, field["description"])
+        elif kind == "enum":
+            for entry in type_def.get("values") or []:
+                _intern(strings, entry["name"])
 
     for telem in protocol.get("telemetry") or []:
         _intern(strings, telem["name"])
@@ -181,6 +186,15 @@ def protocol_dict_from_model(model: ProtocolModel, *, include_descriptions: bool
                     "kind": "array",
                     "base": typ.base.canonical_name,
                     "len": typ.length,
+                }
+            )
+        elif isinstance(typ, EnumType):
+            types.append(
+                {
+                    "name": typ.name,
+                    "kind": "enum",
+                    "base": typ.base.canonical_name,
+                    "values": [{"name": v.name, "value": v.value} for v in typ.values],
                 }
             )
 
@@ -273,6 +287,17 @@ def _encode_inner_body(protocol: dict, *, include_descriptions: bool) -> bytes:
             writer.u8(TYPE_KIND_ARRAY)
             writer.u8(PRIMITIVE_IDS[base])
             writer.u16(int(type_def["len"]))
+        elif kind == "enum":
+            base = normalize_type_name(type_def["base"])
+            if base not in PRIMITIVE_IDS:
+                raise HpdError(f"Enum base must be primitive, got '{type_def['base']}'")
+            values = type_def.get("values") or []
+            writer.u8(TYPE_KIND_ENUM)
+            writer.u8(PRIMITIVE_IDS[base])
+            writer.u16(len(values))
+            for entry in values:
+                writer.u16(_intern(strings, entry["name"]))
+                writer.u32(int(entry["value"]))
         else:
             raise HpdError(f"Unsupported type kind '{kind}'")
 
@@ -499,6 +524,24 @@ def decode_protocol(data: bytes) -> dict:
                     "kind": "array",
                     "base": ID_TO_PRIMITIVE[base_id],
                     "len": length,
+                }
+            )
+        elif kind == TYPE_KIND_ENUM:
+            base_id = reader.u8()
+            count = reader.u16()
+            if base_id not in ID_TO_PRIMITIVE:
+                raise HpdError(f"Unknown primitive id {base_id}")
+            values = []
+            for _ in range(count):
+                value_name = strings[reader.u16()]
+                value = reader.u32()
+                values.append({"name": value_name, "value": value})
+            types.append(
+                {
+                    "name": name,
+                    "kind": "enum",
+                    "base": ID_TO_PRIMITIVE[base_id],
+                    "values": values,
                 }
             )
         else:

@@ -13,7 +13,7 @@ from generators.run import generate_protocol, load_protocol, package_version, va
 
 class RunApiTests(unittest.TestCase):
     def test_package_version(self):
-        self.assertEqual(package_version(), "0.2.0")
+        self.assertEqual(package_version(), "0.3.0")
 
     def test_validate_protocol_v2(self):
         with open("protocol/protocol_v2.yaml", encoding="utf-8") as file:

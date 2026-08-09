@@ -7,10 +7,17 @@ from __future__ import annotations
 
 import struct
 from dataclasses import dataclass
+from enum import IntEnum
 from typing import List
 
 {% for typ in model.registry.named_types() %}
-{% if typ.__class__.__name__ == 'StructType' %}
+{% if typ.__class__.__name__ == 'EnumType' %}
+class {{ typ.name }}(IntEnum):
+{% for entry in typ.values %}
+    {{ entry.name }} = {{ entry.value }}
+{% endfor %}
+
+{% elif typ.__class__.__name__ == 'StructType' %}
 @dataclass
 class {{ typ.name }}:
     WIRE_SIZE = {{ typ.size() }}

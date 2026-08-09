@@ -76,6 +76,18 @@ CLI: `python generate.py decode-hpd --input … [--output …]`.
 
 - `kind: struct` — поля со ссылками на примитивы или другие именованные типы
 - `kind: array` — `base` только примитив, `len` > 0
+- `kind: enum` — именованные значения поверх `base` (`uint8_t` / `uint16_t` / `uint32_t`);
+  на wire — тот же integer, что у `base`
+
+```yaml
+types:
+  - name: Scale
+    kind: enum
+    base: uint8_t
+    values:
+      - { name: G2, value: 0 }
+      - { name: G4, value: 1 }
+```
 
 Inline-массивы в полях (`uint8_t[8]`) разрешены в модели, но для C/C++ обычно
 удобнее именованный array-тип.

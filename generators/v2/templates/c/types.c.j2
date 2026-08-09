@@ -38,5 +38,15 @@ void deserialize_{{ typ.c_type_name() }}(const uint8_t* buf, {{ typ.c_type_name(
     (void)ptr;
 }
 
+{% elif typ.__class__.__name__ == 'EnumType' %}
+uint8_t serialize_{{ typ.c_type_name() }}(const {{ typ.c_type_name() }}* value, uint8_t* buf) {
+    {{ typ.pack_fn() }}(({{ typ.underlying_c_type() }})(*value), buf);
+    return {{ typ.size() }};
+}
+
+void deserialize_{{ typ.c_type_name() }}(const uint8_t* buf, {{ typ.c_type_name() }}* value) {
+    *value = ({{ typ.c_type_name() }}){{ typ.unpack_fn() }}(buf);
+}
+
 {% endif %}
 {% endfor %}
