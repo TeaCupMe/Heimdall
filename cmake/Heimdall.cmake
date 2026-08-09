@@ -8,7 +8,7 @@
 #       YAML        ${CMAKE_CURRENT_SOURCE_DIR}/protocol/protocol.yaml
 #       OUTPUT_DIR  ${CMAKE_CURRENT_BINARY_DIR}/generated/protocol
 #       LANG        cpp
-#       HANDLERS    none
+#       HANDLERS    none   # none | stub | object (cpp only)
 #   )
 #
 #   target_link_libraries(firmware PRIVATE heimdall_protocol)
@@ -68,6 +68,12 @@ function(heimdall_generate)
     endif()
     if(NOT ARG_LANG MATCHES "^(cpp|c)$")
         message(FATAL_ERROR "heimdall_generate: LANG must be cpp or c (got '${ARG_LANG}')")
+    endif()
+    if(NOT ARG_HANDLERS MATCHES "^(none|stub|object)$")
+        message(FATAL_ERROR "heimdall_generate: HANDLERS must be none, stub, or object (got '${ARG_HANDLERS}')")
+    endif()
+    if(ARG_HANDLERS STREQUAL "object" AND NOT ARG_LANG STREQUAL "cpp")
+        message(FATAL_ERROR "heimdall_generate: HANDLERS object requires LANG cpp")
     endif()
 
     find_package(Python3 REQUIRED COMPONENTS Interpreter)

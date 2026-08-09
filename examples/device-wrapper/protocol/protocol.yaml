@@ -1,0 +1,28 @@
+protocol_version: 2.0
+
+module:
+  name: fake_accel
+  version: 1.0
+
+types:
+  - name: Axes
+    kind: struct
+    fields:
+      - { name: x, type: float }
+      - { name: y, type: float }
+      - { name: z, type: float }
+
+telemetry:
+  - name: Axes
+    description: "Acceleration in m/s^2"
+    fields:
+      - { name: axes, type: Axes }
+
+commands:
+  - name: SetScale
+    description: "Set measurement scale"
+    params:
+      - { name: scale, type: uint8_t, description: "0=2g 1=4g 2=8g 3=16g" }
+
+  - name: SoftReset
+    description: "Soft reset sensor"

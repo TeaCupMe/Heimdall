@@ -11,8 +11,19 @@ from generators.v2.model import ProtocolModel, build_protocol_model
 
 
 class CppGenerator(Generator):
-    def _render(self, env: Environment, model: ProtocolModel, template_name: str, path: str) -> None:
-        rendered = env.get_template(template_name).render(model=model)
+    def _render(
+        self,
+        env: Environment,
+        model: ProtocolModel,
+        template_name: str,
+        path: str,
+        *,
+        handlers_mode: str = "none",
+    ) -> None:
+        rendered = env.get_template(template_name).render(
+            model=model,
+            handlers_mode=handlers_mode,
+        )
         with open(path, "w", encoding="utf-8") as file:
             file.write(rendered)
         log_file_written(self.logger, path)
@@ -23,10 +34,12 @@ class CppGenerator(Generator):
         model: ProtocolModel,
         section: str,
         outputs: list[tuple[str, str]],
+        *,
+        handlers_mode: str = "none",
     ) -> None:
         log_section_start(self.logger, section)
         for template_name, path in outputs:
-            self._render(env, model, template_name, path)
+            self._render(env, model, template_name, path, handlers_mode=handlers_mode)
         log_section_done(self.logger, section, len(outputs))
 
     def _write_protocol_descriptor(
@@ -35,6 +48,8 @@ class CppGenerator(Generator):
         model: ProtocolModel,
         include_dir: str,
         source_dir: str,
+        *,
+        handlers_mode: str = "none",
     ) -> None:
         blob = encode_protocol_model(model, include_descriptions=True)
         log_descriptor_size(self.logger, blob)
@@ -45,7 +60,13 @@ class CppGenerator(Generator):
             file.write(blob)
         with open(header_path, "w", encoding="utf-8") as file:
             file.write(render_descriptor_header(blob, module_name=model.module_name))
-        self._render(env, model, "protocol_descriptor.cpp.j2", source_path)
+        self._render(
+            env,
+            model,
+            "protocol_descriptor.cpp.j2",
+            source_path,
+            handlers_mode=handlers_mode,
+        )
         log_file_written(self.logger, bin_path)
         log_file_written(self.logger, header_path)
         log_file_written(self.logger, source_path)
@@ -83,84 +104,75 @@ class CppGenerator(Generator):
         command_count = len(model.regular_commands)
         telemetry_count = len(model.telemetry)
 
-        self._render_section(
-            env,
-            model,
-            "pack utilities",
-            [("pack.h.j2", os.path.join(include_dir, "pack.h"))],
-        )
-        self._render_section(
-            env,
-            model,
+        def section(name: str, outputs: list[tuple[str, str]]) -> None:
+            self._render_section(env, model, name, outputs, handlers_mode=handlers)
+
+        section("pack utilities", [("pack.h.j2", os.path.join(include_dir, "pack.h"))])
+        section(
             f"types ({type_count})",
             [
                 ("types.h.j2", os.path.join(include_dir, "types.h")),
                 ("types.cpp.j2", os.path.join(source_dir, "types.cpp")),
             ],
         )
-        self._render_section(
-            env,
-            model,
+        section(
             "results",
             [
                 ("results.h.j2", os.path.join(include_dir, "results.h")),
                 ("results.cpp.j2", os.path.join(source_dir, "results.cpp")),
             ],
         )
-        self._render_section(
-            env,
-            model,
+        section(
             f"telemetry ({telemetry_count})",
             [
                 ("telemetry.h.j2", os.path.join(include_dir, "telemetry.h")),
                 ("telemetry.cpp.j2", os.path.join(source_dir, "telemetry.cpp")),
             ],
         )
-        self._render_section(
-            env,
-            model,
-            "telemetry requests",
-            [("requests.h.j2", os.path.join(include_dir, "requests.h"))],
-        )
-        self._render_section(
-            env,
-            model,
+        section("telemetry requests", [("requests.h.j2", os.path.join(include_dir, "requests.h"))])
+        section(
             f"commands ({command_count})",
             [
                 ("commands.h.j2", os.path.join(include_dir, "commands.h")),
                 ("commands.cpp.j2", os.path.join(source_dir, "commands.cpp")),
             ],
         )
-        self._render_section(
-            env,
-            model,
-            "client helpers",
-            [("client.h.j2", os.path.join(include_dir, "client.h"))],
-        )
+        section("client helpers", [("client.h.j2", os.path.join(include_dir, "client.h"))])
 
-        handler_outputs = [("handlers.h.j2", os.path.join(include_dir, "handlers.h"))]
-        if handlers == "stub":
-            handler_outputs.append(("handlers.cpp.j2", os.path.join(source_dir, "handlers.cpp")))
-        handler_label = "handlers (stub)" if handlers == "stub" else "handlers (declarations only)"
-        self._render_section(env, model, handler_label, handler_outputs)
+        if handlers == "object":
+            section(
+                "server (object Protocol ABC)",
+                [
+                    ("server_object.h.j2", os.path.join(include_dir, "server.h")),
+                    ("server_object.cpp.j2", os.path.join(source_dir, "server.cpp")),
+                ],
+            )
+        else:
+            handler_outputs = [("handlers.h.j2", os.path.join(include_dir, "handlers.h"))]
+            if handlers == "stub":
+                handler_outputs.append(
+                    ("handlers.cpp.j2", os.path.join(source_dir, "handlers.cpp"))
+                )
+            handler_label = (
+                "handlers (stub)" if handlers == "stub" else "handlers (declarations only)"
+            )
+            section(handler_label, handler_outputs)
+            section(
+                "server",
+                [
+                    ("server.h.j2", os.path.join(include_dir, "server.h")),
+                    ("server.cpp.j2", os.path.join(source_dir, "server.cpp")),
+                ],
+            )
 
-        self._render_section(
-            env,
-            model,
-            "server",
-            [
-                ("server.h.j2", os.path.join(include_dir, "server.h")),
-                ("server.cpp.j2", os.path.join(source_dir, "server.cpp")),
-            ],
-        )
-        self._render_section(
-            env,
-            model,
+        section(
             "protocol umbrella header",
             [("protocol.h.j2", os.path.join(include_dir, "protocol.h"))],
         )
         log_section_start(self.logger, "protocol descriptor (HPD)")
-        self._write_protocol_descriptor(env, model, include_dir, source_dir)
+        self._write_protocol_descriptor(
+            env, model, include_dir, source_dir, handlers_mode=handlers
+        )
         log_section_done(self.logger, "protocol descriptor (HPD)", 3)
 
         source_files = [

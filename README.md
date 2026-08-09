@@ -94,6 +94,10 @@ commands::Reset::Result handle(const commands::Reset::Params& request) {
 Для быстрого прототипирования используйте `HANDLERS stub` — будут сгенерированы weak-заглушки,
 возвращающие `Error{0xFF}`.
 
+Режим `HANDLERS object`: `Protocol` — абстрактный базовый класс с virtual `handle`,
+instance `process` и `bind()` для HeimdallHub `ProcessFn`. Класс устройства наследует
+`Protocol` (см. [examples/device-wrapper](examples/device-wrapper)).
+
 ### 5. Сборка
 
 ```bash
@@ -106,7 +110,7 @@ cmake --build build
 ## CLI
 
 ```text
-python generate.py generate --yaml PATH --lang {cpp|c|python} --output DIR [--handlers {none|stub}]
+python generate.py generate --yaml PATH --lang {cpp|c|python} --output DIR [--handlers {none|stub|object}]
 python generate.py validate --yaml PATH
 ```
 
@@ -127,7 +131,9 @@ include(${HEIMDALL_ROOT}/cmake/Heimdall.cmake)
 
 ## Пример
 
-См. [examples/minimal-firmware](examples/minimal-firmware) и [examples/descriptor-demo](examples/descriptor-demo) (HPD: embed + decode на хосте).
+См. [examples/minimal-firmware](examples/minimal-firmware),
+[examples/descriptor-demo](examples/descriptor-demo) (HPD) и
+[examples/device-wrapper](examples/device-wrapper) (`handlers=object`).
 
 ## Документация
 

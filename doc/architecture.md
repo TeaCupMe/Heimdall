@@ -97,6 +97,8 @@ output/
 - Meta-команды HPD обрабатываются **внутри** `server.cpp`, до диспетчера команд.
 - `HANDLERS none` — только объявления; реализацию пишете в прошивке.
 - `HANDLERS stub` — weak-заглушки для прототипирования.
+- `HANDLERS object` — `Protocol` как ABC: virtual `handle` + instance `process`/`bind()`;
+  `handlers.h` не генерируется. Класс устройства наследует `Protocol` (см. `examples/device-wrapper`).
 
 ## C и Python
 

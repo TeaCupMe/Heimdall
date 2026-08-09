@@ -1,0 +1,72 @@
+/**
+ * Автоматически сгенерированный сервер протокола v{{ model.protocol_version }} (object mode).
+ * Модуль: {{ model.module_name }} {{ model.module_version }}
+ * Не редактируйте вручную.
+ *
+ * Наследуйте Protocol в классе устройства и реализуйте pure virtual handle().
+ * Для HeimdallHub: hub.add_local(ep, device.bind());
+ * Ограничение: один bind()-instance на module.
+ */
+#ifndef HM_{{ model.module_name.upper() }}_SERVER_H
+#define HM_{{ model.module_name.upper() }}_SERVER_H
+
+#include "commands.h"
+#include "protocol_descriptor.h"
+#include "requests.h"
+#include <stddef.h>
+#include <stdint.h>
+
+namespace hm::{{ model.module_name }} {
+
+class Protocol {
+public:
+    static constexpr size_t kMaxReplyFrameSize = {{ model.max_reply_frame_size }};
+
+    using ProcessFn = size_t (*)(
+        const uint8_t* in,
+        size_t in_len,
+        uint8_t* out,
+        size_t out_len);
+
+    virtual ~Protocol() = default;
+
+    /**
+     * Разобрать один кадр [code][params...] и вызвать virtual handle().
+     * Ответ пишется в out: [code][status][payload...].
+     * @return число записанных в out байт, либо 0 при ошибке.
+     */
+    size_t process(
+        const uint8_t* in,
+        size_t in_len,
+        uint8_t* out,
+        size_t out_len);
+
+    static size_t request_frame_size(uint8_t code);
+
+    /**
+     * Привязать this для HeimdallHub::ProcessFn (один instance на module).
+     * @return указатель на static trampoline, совместимый с ProcessFn.
+     */
+    ProcessFn bind();
+
+{% for cmd in model.regular_commands %}
+    virtual commands::{{ cmd.name }}::Result handle(
+        const commands::{{ cmd.name }}::Params& request) = 0;
+{% endfor %}
+{% for cmd in model.telemetry_requests %}
+    virtual requests::{{ cmd.name }}::Result handle(
+        const requests::{{ cmd.name }}& request) = 0;
+{% endfor %}
+
+private:
+    static Protocol* bound_;
+    static size_t process_bound(
+        const uint8_t* in,
+        size_t in_len,
+        uint8_t* out,
+        size_t out_len);
+};
+
+} // namespace hm::{{ model.module_name }}
+
+#endif // HM_{{ model.module_name.upper() }}_SERVER_H

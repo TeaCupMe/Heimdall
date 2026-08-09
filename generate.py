@@ -79,7 +79,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--handlers",
         choices=HANDLERS_MODES,
         default="none",
-        help="C++ weak handler stubs: none (default) or stub",
+        help="C++ handlers: none (default), stub (weak), or object (ABC Protocol for devices)",
     )
     generate_parser.add_argument(
         "--protocol-version",

@@ -18,7 +18,7 @@ from generators.v2.model import ProtocolModel, build_protocol_model
 logger = logging.getLogger(__name__)
 
 SUPPORTED_LANGS = ("cpp", "c", "python")
-HANDLERS_MODES = ("none", "stub")
+HANDLERS_MODES = ("none", "stub", "object")
 
 
 def package_version() -> str:
@@ -94,6 +94,8 @@ def generate_protocol(
         raise ValueError(f"Unsupported language '{lang}', expected one of {SUPPORTED_LANGS}")
     if handlers not in HANDLERS_MODES:
         raise ValueError(f"Unsupported handlers mode '{handlers}', expected one of {HANDLERS_MODES}")
+    if handlers == "object" and lang != "cpp":
+        raise ValueError("handlers='object' is only supported for lang='cpp'")
 
     protocol = load_protocol(yaml_path)
     major = protocol_major_version(protocol)
