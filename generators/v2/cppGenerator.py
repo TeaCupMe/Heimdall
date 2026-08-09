@@ -131,6 +131,12 @@ class CppGenerator(Generator):
                 ("commands.cpp.j2", os.path.join(source_dir, "commands.cpp")),
             ],
         )
+        self._render_section(
+            env,
+            model,
+            "client helpers",
+            [("client.h.j2", os.path.join(include_dir, "client.h"))],
+        )
 
         handler_outputs = [("handlers.h.j2", os.path.join(include_dir, "handlers.h"))]
         if handlers == "stub":

@@ -1,0 +1,92 @@
+/**
+ * Client helpers for building/parsing Heimdall inner frames (host or MCU).
+ * Auto-generated — do not edit.
+ *
+ * Request wire:  [code u8][params…]
+ * Reply wire:    [code u8][status u8][payload…]
+ */
+#ifndef HM_{{ model.module_name.upper() }}_CLIENT_H
+#define HM_{{ model.module_name.upper() }}_CLIENT_H
+
+#include "results.h"
+#include "commands.h"
+#include "requests.h"
+
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+
+namespace hm {
+namespace {{ model.module_name }} {
+
+/**
+ * Encode a full request frame: CODE + serialized params (or CODE only).
+ * @return bytes written, or 0 on error.
+ */
+inline size_t encode_request_frame(
+    uint8_t code,
+    const uint8_t* params,
+    size_t params_len,
+    uint8_t* out,
+    size_t out_cap) {
+    if (out == nullptr || out_cap < 1u + params_len) {
+        return 0;
+    }
+    if (params_len > 0 && params == nullptr) {
+        return 0;
+    }
+    out[0] = code;
+    if (params_len > 0) {
+        memcpy(out + 1, params, params_len);
+    }
+    return 1u + params_len;
+}
+
+template <typename Params>
+inline size_t encode_request(
+    uint8_t code,
+    const Params& params,
+    uint8_t* out,
+    size_t out_cap) {
+    if (out == nullptr || out_cap < 1) {
+        return 0;
+    }
+    out[0] = code;
+    const uint8_t n = params.serialize(out + 1);
+    return 1u + static_cast<size_t>(n);
+}
+
+/** Telemetry GET / param-less request: single code byte. */
+inline size_t encode_request(uint8_t code, uint8_t* out, size_t out_cap) {
+    return encode_request_frame(code, nullptr, 0, out, out_cap);
+}
+
+/**
+ * Decode a full reply frame.
+ * On success: code/status set; payload points into `in` (may be null if empty).
+ */
+inline bool decode_reply_frame(
+    const uint8_t* in,
+    size_t in_len,
+    uint8_t& code,
+    ReplyStatus& status,
+    const uint8_t*& payload,
+    size_t& payload_len) {
+    payload = nullptr;
+    payload_len = 0;
+    if (in == nullptr || in_len < 2) {
+        return false;
+    }
+    code = in[0];
+    status = static_cast<ReplyStatus>(in[1]);
+    if (in_len > 2) {
+        payload = in + 2;
+        payload_len = in_len - 2;
+    }
+    return true;
+}
+
+}  // namespace {{ model.module_name }}
+}  // namespace hm
+
+#endif // HM_{{ model.module_name.upper() }}_CLIENT_H
