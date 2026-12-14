@@ -59,7 +59,23 @@ int main() {
     using namespace hm::fake_accel;
 
     FakeAccelerometer device;
+    {
+        FakeAccelerometer first;
+        auto first_callback = first.bind();
+        if (!first_callback || first.bind() != first_callback || device.bind() != nullptr) {
+            return 1;
+        }
+        uint8_t out[Protocol::kMaxReplyFrameSize]{};
+        const uint8_t set_scale[] = {commands::SetScale::CODE, 1};
+        if (!first_callback(set_scale, sizeof(set_scale), out, sizeof(out)) ||
+            first.scale != 1 || device.scale != 0) {
+            return 1;
+        }
+    }
     Protocol::ProcessFn process = device.bind();  // HeimdallHub::add_local(ep, process)
+    if (!process) {
+        return 1;
+    }
 
     std::printf("device-wrapper example (handlers=object)\n");
     std::printf("Max reply frame: %zu bytes\n", Protocol::kMaxReplyFrameSize);

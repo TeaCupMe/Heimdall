@@ -157,8 +157,17 @@ size_t Protocol::process(
 }
 
 Protocol::ProcessFn Protocol::bind() {
+    if (bound_ != nullptr && bound_ != this) {
+        return nullptr;
+    }
     bound_ = this;
     return &Protocol::process_bound;
+}
+
+Protocol::~Protocol() {
+    if (bound_ == this) {
+        bound_ = nullptr;
+    }
 }
 
 size_t Protocol::process_bound(

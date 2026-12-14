@@ -29,7 +29,7 @@ public:
         uint8_t* out,
         size_t out_len);
 
-    virtual ~Protocol() = default;
+    virtual ~Protocol();
 
     /**
      * Разобрать один кадр [code][params...] и вызвать virtual handle().
@@ -46,7 +46,9 @@ public:
 
     /**
      * Привязать this для HeimdallHub::ProcessFn (один instance на module).
-     * @return указатель на static trampoline, совместимый с ProcessFn.
+     * Повторный вызов для того же объекта возвращает тот же callback.
+     * @return nullptr, если другой живой экземпляр уже занял привязку.
+     * Перед уничтожением объекта удалите callback из маршрутизатора.
      */
     ProcessFn bind();
 
