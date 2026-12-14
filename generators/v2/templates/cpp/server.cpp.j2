@@ -142,3 +142,11 @@ size_t Protocol::process(
 }
 
 } // namespace hm::{{ model.module_name }}
+
+{% if handlers_mode == 'stub' %}
+#ifdef __MINGW32__
+// MinGW resolves a COFF weak fallback at the reference in this translation unit.
+{% include '_stub_definitions.cpp.j2' %}
+
+#endif
+{% endif %}

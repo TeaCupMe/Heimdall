@@ -1,0 +1,23 @@
+namespace hm::{{ model.module_name }} {
+
+namespace {
+constexpr uint8_t kNotImplemented = 0xFF;
+}
+
+{% for cmd in model.regular_commands %}
+HM_WEAK_IMPL
+commands::{{ cmd.name }}::Result handle(const commands::{{ cmd.name }}::Params& request) {
+    (void)request;
+    return Error{kNotImplemented};
+}
+
+{% endfor %}
+{% for cmd in model.telemetry_requests %}
+HM_WEAK_IMPL
+requests::{{ cmd.name }}::Result handle(const requests::{{ cmd.name }}& request) {
+    (void)request;
+    return Error{kNotImplemented};
+}
+
+{% endfor %}
+} // namespace hm::{{ model.module_name }}

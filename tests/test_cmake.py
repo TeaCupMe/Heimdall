@@ -22,7 +22,27 @@ class IncrementalBuildTests(unittest.TestCase):
                 'cmake_minimum_required(VERSION 3.16)\nproject(check LANGUAGES CXX)\n'
                 'include(cmake/Heimdall.cmake)\n'
                 'heimdall_generate(YAML protocol.yaml OUTPUT_DIR "${CMAKE_BINARY_DIR}/out" '
-                'HANDLERS "${MODE}")\n', encoding="utf-8")
+                'HANDLERS "${MODE}")\n'
+                'if(MODE STREQUAL "stub")\n'
+                '  add_executable(probe probe.cpp)\n'
+                '  target_link_libraries(probe PRIVATE heimdall_protocol)\n'
+                'endif()\n', encoding="utf-8")
+            (root / "probe.cpp").write_text("""
+#include "protocol.h"
+namespace hm::fake_accel {
+commands::SoftReset::Result handle(const commands::SoftReset::Params&) { return Ok{}; }
+}
+int main() {
+    using namespace hm::fake_accel;
+    uint8_t out[Protocol::kMaxReplyFrameSize]{};
+    const uint8_t reset[] = {commands::SoftReset::CODE};
+    if (Protocol::process(reset, sizeof(reset), out, sizeof(out)) != 2 || out[1] != 0)
+        return 1;
+    const uint8_t scale[] = {commands::SetScale::CODE, 1};
+    return Protocol::process(scale, sizeof(scale), out, sizeof(out)) == 3 &&
+           out[1] != 0 && out[2] == 0xff ? 0 : 2;
+}
+""", encoding="utf-8")
             env = os.environ.copy()
             compiler = Path(shutil.which("g++")).resolve()
             env["PATH"] = str(compiler.parent) + os.pathsep + env["PATH"]
@@ -38,6 +58,8 @@ class IncrementalBuildTests(unittest.TestCase):
 
             configure("build", "stub")
             cmake("--build", "build")
+            probe = root / "build" / ("probe.exe" if os.name == "nt" else "probe")
+            subprocess.run([probe], env=env, check=True)
             out = root / "build/out"
             self.assertTrue((out / "src/handlers.cpp").is_file())
             template = root / "generators/v2/templates/cpp/pack.h.j2"
