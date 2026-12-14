@@ -7,7 +7,6 @@ from collections.abc import Callable
 
 from generators.v2.descriptor import (
     HPD_CHUNK_CODE,
-    HPD_CONTAINER_VERSION,
     HPD_INFO_CODE,
     HpdError,
     decode_protocol,
@@ -35,7 +34,7 @@ def _parse_info_response(response: bytes) -> tuple[int, int, int]:
     total_size = struct.unpack_from("<I", response, 2)[0]
     crc32 = struct.unpack_from("<I", response, 6)[0]
     format_version = response[10]
-    if format_version not in (1, 2):
+    if format_version not in (1, 2, 3):
         raise HpdFetchError(f"Unsupported HPD format version {format_version}")
     return total_size, crc32, format_version
 
@@ -116,7 +115,7 @@ class BlobTransport:
             if len(request) != 1:
                 raise HpdFetchError("Invalid info request size")
             crc = descriptor_crc32(self._blob[:-4])
-            body = struct.pack("<II B", len(self._blob), crc, HPD_CONTAINER_VERSION)
+            body = struct.pack("<II B", len(self._blob), crc, self._blob[3])
             return bytes([HPD_INFO_CODE, REPLY_STATUS_SUCCESS]) + body
         if code == HPD_CHUNK_CODE:
             if len(request) != 6:

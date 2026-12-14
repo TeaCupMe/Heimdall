@@ -146,7 +146,21 @@ def build_protocol_model(protocol: dict, command_code_start: int = 0) -> Protoco
     used_request_names: set[str] = set()
     used_command_names: set[str] = set()
 
-    for telem in telemetry:
+    entries = [*protocol.get("telemetry", []), *protocol.get("commands", [])]
+    pinned = {int(entry["code"]) for entry in entries if "code" in entry}
+
+    def allocate_code(entry: dict) -> int:
+        nonlocal next_auto_code
+        if "code" in entry:
+            code = int(entry["code"])
+        else:
+            while next_auto_code in pinned:
+                next_auto_code += 1
+            code = next_auto_code
+        next_auto_code = max(next_auto_code, code + 1)
+        return code
+
+    for telem, entry in zip(telemetry, protocol.get("telemetry", [])):
         if telem.name in used_request_names:
             raise ValueError(f"Duplicate telemetry name '{telem.name}'")
         description = telem.description or f"Запрос телеметрии {telem.name}"
@@ -155,7 +169,7 @@ def build_protocol_model(protocol: dict, command_code_start: int = 0) -> Protoco
         commands.append(
             ResolvedCommand(
                 name=telem.name,
-                code=next_auto_code,
+                code=allocate_code(entry),
                 description=description,
                 params=[],
                 response=list(telem.fields),
@@ -164,7 +178,6 @@ def build_protocol_model(protocol: dict, command_code_start: int = 0) -> Protoco
             )
         )
         used_request_names.add(telem.name)
-        next_auto_code += 1
 
     for entry in protocol.get("commands", []):
         if "name" not in entry:
@@ -172,12 +185,10 @@ def build_protocol_model(protocol: dict, command_code_start: int = 0) -> Protoco
         name = entry["name"]
         if name in used_command_names:
             raise ValueError(f"Duplicate command name '{name}'")
-        code = entry.get("code", next_auto_code)
-        next_auto_code = max(next_auto_code, int(code) + 1)
         commands.append(
             ResolvedCommand(
                 name=name,
-                code=int(code),
+                code=allocate_code(entry),
                 description=entry.get("description", ""),
                 params=_resolve_fields(registry, entry.get("params"), f"command.{name}.params"),
                 response=_resolve_fields(registry, entry.get("response"), f"command.{name}.response"),

@@ -98,6 +98,8 @@ def _build_parser() -> argparse.ArgumentParser:
         parents=[common],
     )
     validate_parser.add_argument("--yaml", required=True, help="Path to protocol YAML")
+    validate_parser.add_argument("--against", metavar="RELEASED_YAML",
+                                 help="Check compatibility with a released protocol")
     validate_parser.add_argument(
         "--protocol-version",
         type=int,
@@ -182,7 +184,11 @@ def main(argv: list[str] | None = None) -> int:
                         f"Selected protocol version {args.protocol_version} "
                         f"does not match YAML ({major})"
                     )
-            validate_protocol(protocol)
+            model = validate_protocol(protocol)
+            if args.against:
+                from generators.v2.compatibility import check_compatibility
+
+                check_compatibility(validate_protocol(load_protocol(args.against)), model)
             logger.info("Validation complete — protocol YAML is valid")
             return 0
 

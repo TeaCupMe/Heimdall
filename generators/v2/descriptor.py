@@ -10,7 +10,8 @@ from generators.v2.types import ArrayType, EnumType, StructType, normalize_type_
 
 HPD_MAGIC_V1 = b"HPD\x01"
 HPD_MAGIC_V2 = b"HPD\x02"
-HPD_MAGICS = {HPD_MAGIC_V1, HPD_MAGIC_V2}
+HPD_MAGIC_V3 = b"HPD\x03"
+HPD_MAGICS = {HPD_MAGIC_V1, HPD_MAGIC_V2, HPD_MAGIC_V3}
 HPD_MAGIC = HPD_MAGIC_V1  # backward-compatible alias
 
 HPD_CONTAINER_VERSION = 2
@@ -199,8 +200,8 @@ def protocol_dict_from_model(model: ProtocolModel, *, include_descriptions: bool
             )
 
     telemetry: list[dict] = []
-    for telem in model.telemetry:
-        entry: dict = {"name": telem.name, "fields": []}
+    for telem, request in zip(model.telemetry, model.telemetry_requests):
+        entry: dict = {"name": telem.name, "code": request.code, "fields": []}
         if include_descriptions and telem.description:
             entry["description"] = telem.description
         for fld in telem.fields:
@@ -246,7 +247,7 @@ def protocol_dict_from_model(model: ProtocolModel, *, include_descriptions: bool
     }
 
 
-def _encode_inner_body(protocol: dict, *, include_descriptions: bool) -> bytes:
+def _encode_inner_body(protocol: dict, *, include_descriptions: bool, container_version: int) -> bytes:
     """Encode the HPD body (flags through commands), without container magic or CRC."""
     strings = _collect_strings(protocol, include_descriptions)
     type_names = [type_def["name"] for type_def in protocol.get("types") or []]
@@ -305,6 +306,8 @@ def _encode_inner_body(protocol: dict, *, include_descriptions: bool) -> bytes:
     writer.u16(len(telemetry))
     for telem in telemetry:
         writer.u16(_intern(strings, telem["name"]))
+        if container_version == 3:
+            writer.u8(telem["code"])
         if include_descriptions:
             desc = telem.get("description", "")
             writer.u16(_intern(strings, desc) if desc else NO_STRING)
@@ -356,12 +359,12 @@ def _wrap_container(
     container_version: int,
     compress: bool,
 ) -> bytes:
-    if container_version not in (1, 2):
+    if container_version not in (1, 2, 3):
         raise ValueError(f"Unsupported HPD container version {container_version}")
     if container_version == 1 and compress:
         raise ValueError("HPD v1 does not support compression")
 
-    magic = HPD_MAGIC_V1 if container_version == 1 else HPD_MAGIC_V2
+    magic = b"HPD" + bytes([container_version])
     writer = _Writer()
     writer.write(magic)
 
@@ -391,7 +394,7 @@ def _unwrap_container(payload: bytes) -> bytes:
 
     flags = reader.u16()
     if flags & HPD_FLAG_ZLIB:
-        if magic != HPD_MAGIC_V2:
+        if magic == HPD_MAGIC_V1:
             raise HpdError("HPD v1 does not support compression")
         uncompressed_size = reader.u32()
         compressed = reader.read(reader.remaining)
@@ -414,11 +417,18 @@ def _encode_protocol_dict(
     protocol: dict,
     *,
     include_descriptions: bool,
-    container_version: int = 2,
+    container_version: int | None = None,
     compress: bool = False,
 ) -> bytes:
     """Encode a normalized protocol dict (commands must include explicit codes)."""
-    inner = _encode_inner_body(protocol, include_descriptions=include_descriptions)
+    sparse_codes = any(t["code"] != i for i, t in enumerate(protocol["telemetry"]))
+    if container_version is None:
+        container_version = 3 if sparse_codes else 2
+    if sparse_codes and container_version < 3:
+        raise HpdError("Non-positional telemetry codes require HPD v3")
+    inner = _encode_inner_body(
+        protocol, include_descriptions=include_descriptions, container_version=container_version
+    )
     return _wrap_container(inner, container_version=container_version, compress=compress)
 
 
@@ -426,7 +436,7 @@ def encode_protocol(
     protocol: dict,
     *,
     include_descriptions: bool = True,
-    container_version: int = 2,
+    container_version: int | None = None,
     compress: bool = False,
 ) -> bytes:
     """Encode a protocol dict into an HPD blob."""
@@ -444,7 +454,7 @@ def encode_protocol_model(
     model: ProtocolModel,
     *,
     include_descriptions: bool = True,
-    container_version: int = 2,
+    container_version: int | None = None,
     compress: bool = True,
 ) -> bytes:
     """Encode a resolved protocol model."""
@@ -478,7 +488,7 @@ def _read_field(reader: _Reader, strings: list[str], type_names: list[str], incl
 
 
 def decode_protocol(data: bytes) -> dict:
-    """Decode an HPD v1/v2 blob into a protocol dict compatible with build_protocol_model()."""
+    """Decode an HPD blob into a protocol dict compatible with build_protocol_model()."""
     if len(data) < 10:
         raise HpdError("HPD blob too short")
 
@@ -549,9 +559,10 @@ def decode_protocol(data: bytes) -> dict:
 
     telemetry_count = reader.u16()
     telemetry: list[dict] = []
-    for _ in range(telemetry_count):
+    for index in range(telemetry_count):
         name = strings[reader.u16()]
-        entry: dict = {"name": name, "fields": []}
+        code = reader.u8() if data[:4] == HPD_MAGIC_V3 else index
+        entry: dict = {"name": name, "code": code, "fields": []}
         if include_descriptions:
             desc_idx = reader.u16()
             if desc_idx != NO_STRING:
@@ -609,7 +620,7 @@ def encode_protocol_yaml_dict(
     protocol: dict,
     *,
     include_descriptions: bool = True,
-    container_version: int = 2,
+    container_version: int | None = None,
     compress: bool = False,
 ) -> bytes:
     """Encode raw YAML dict, auto-assigning command codes the same way as build_protocol_model()."""
@@ -626,11 +637,11 @@ def describe_container(blob: bytes) -> dict[str, int | bool]:
     magic = blob[:4]
     info: dict[str, int | bool] = {
         "total_size": len(blob),
-        "container_version": 1 if magic == HPD_MAGIC_V1 else 2 if magic == HPD_MAGIC_V2 else 0,
+        "container_version": magic[3] if magic in HPD_MAGICS else 0,
         "compressed": False,
         "uncompressed_size": len(blob) - 4,
     }
-    if magic == HPD_MAGIC_V2 and len(blob) >= 10:
+    if magic in (HPD_MAGIC_V2, HPD_MAGIC_V3) and len(blob) >= 10:
         flags = struct.unpack_from("<H", blob, 4)[0]
         if flags & HPD_FLAG_ZLIB:
             info["compressed"] = True
@@ -675,7 +686,7 @@ def render_descriptor_header(
     lines.append("")
     lines.append(f"static constexpr uint8_t kInfoCode = 0x{HPD_INFO_CODE:02X};")
     lines.append(f"static constexpr uint8_t kChunkCode = 0x{HPD_CHUNK_CODE:02X};")
-    lines.append(f"static constexpr uint8_t kFormatVersion = {HPD_FORMAT_VERSION};")
+    lines.append(f"static constexpr uint8_t kFormatVersion = {blob[3]};")
     lines.append("")
     lines.append("size_t process_info(uint8_t* out, size_t out_len);")
     lines.append("size_t process_chunk(uint32_t offset, uint8_t max_len, uint8_t* out, size_t out_len);")
