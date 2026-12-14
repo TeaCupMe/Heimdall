@@ -5,6 +5,7 @@ from __future__ import annotations
 import struct
 import zlib
 
+from generators.v2 import hpd_wire
 from generators.v2.model import ProtocolModel, build_protocol_model
 from generators.v2.types import ArrayType, EnumType, StructType, normalize_type_name
 
@@ -17,8 +18,8 @@ HPD_MAGIC = HPD_MAGIC_V1  # backward-compatible alias
 HPD_CONTAINER_VERSION = 2
 HPD_FORMAT_VERSION = HPD_CONTAINER_VERSION  # reported by firmware info command
 
-HPD_INFO_CODE = 0xFE
-HPD_CHUNK_CODE = 0xFF
+HPD_INFO_CODE = hpd_wire.INFO_CODE
+HPD_CHUNK_CODE = hpd_wire.CHUNK_CODE
 RESERVED_DESCRIPTOR_CODES = frozenset({HPD_INFO_CODE, HPD_CHUNK_CODE})
 
 HPD_FLAG_DESCRIPTIONS = 1 << 0

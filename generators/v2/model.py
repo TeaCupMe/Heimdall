@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from generators.v2 import hpd_wire
+
 from generators.v2.types import ResolvedField, TypeRegistry
 
-_RESERVED_DESCRIPTOR_CODES = frozenset({0xFE, 0xFF})
+_RESERVED_DESCRIPTOR_CODES = frozenset({hpd_wire.INFO_CODE, hpd_wire.CHUNK_CODE})
 
 
 @dataclass
@@ -94,7 +96,7 @@ class ProtocolModel:
     @property
     def max_request_frame_size(self) -> int:
         """code + params"""
-        return 1 + self.max_params_size
+        return max(1 + self.max_params_size, hpd_wire.CHUNK_REQUEST_SIZE)
 
     @property
     def max_reply_frame_size(self) -> int:
@@ -102,11 +104,10 @@ class ProtocolModel:
         # Application replies: [code][status][payload]
         app_reply = 2 + self.max_response_size
         # HPD Info: [code][status][size u32][crc u32][format u8] = 11
-        hpd_info_reply = 11
         # HPD Chunk needs room for header + at least a few payload bytes.
         # Keep the overall reply size at least large enough for Info;
         # chunk payload is then (max_reply - 7).
-        return max(app_reply, hpd_info_reply)
+        return max(app_reply, hpd_wire.INFO_REPLY_SIZE)
 
     @property
     def input_buffer_size(self) -> int:

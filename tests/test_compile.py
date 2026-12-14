@@ -1,154 +1,82 @@
-"""Compile generated C/C++ protocol sources to catch linker and syntax errors."""
-
-from __future__ import annotations
-
+"""Build and run small consumers of each generated public interface."""
 import os
+from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
 from generators.run import generate_protocol
 
 
-def _find_compiler(names: tuple[str, ...]) -> str | None:
-    for name in names:
-        path = shutil.which(name)
-        if path:
-            return path
-    return None
-
-
-def _compiler_works(compiler: str, lang: str) -> bool:
-    if lang == "c":
-        source = "int main(void){return 0;}\n"
-        flags = ["-std=c99"]
-    else:
-        source = "int main(){return 0;}\n"
-        flags = ["-std=c++17"]
-
-    with tempfile.TemporaryDirectory() as build_dir:
-        src = os.path.join(build_dir, f"probe.{'c' if lang == 'c' else 'cpp'}")
-        out = os.path.join(build_dir, "probe")
-        with open(src, "w", encoding="utf-8") as file:
-            file.write(source)
-        result = subprocess.run(
-            [compiler, *flags, src, "-o", out],
-            capture_output=True,
-            text=True,
-        )
-        return result.returncode == 0
-
-
 class CompileGeneratedTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.cpp_dir = "generated/v2/cpp"
-        cls.c_dir = "generated/v2/c"
-        generate_protocol(
-            "protocol/protocol_v2.yaml",
-            "c",
-            cls.c_dir,
-        )
-        generate_protocol(
-            "protocol/protocol_v2.yaml",
-            "cpp",
-            cls.cpp_dir,
-            handlers="stub",
-        )
-        cls.gcc = _find_compiler(("gcc", "cc"))
-        cls.gxx = _find_compiler(("g++", "c++"))
+    schema = "protocol/protocol_v2.yaml"
+    # EepromRead(address=0x1234, len=5)
+    expected = bytes.fromhex("34 12 05")
+
+    def check_native(self, lang, compiler_names, standard, consumer):
+        compiler = next((shutil.which(c) for c in compiler_names if shutil.which(c)), None)
+        if not compiler:
+            self.skipTest(f"No {lang} compiler installed")
+        env = os.environ.copy()
+        env["PATH"] = str(Path(compiler).parent) + os.pathsep + env["PATH"]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            generate_protocol(self.schema, lang, root, handlers="stub")
+            main = root / f"main.{lang}"
+            main.write_text(consumer, encoding="utf-8")
+            sources = sorted((root / "src").glob(f"*.{lang}"))
+            exe = root / ("consumer.exe" if os.name == "nt" else "consumer")
+            result = subprocess.run(
+                [compiler, standard, "-I", root / "include", main, *sources, "-o", exe],
+                env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            result = subprocess.run([exe], env=env, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(bytes.fromhex(result.stdout.decode()), self.expected)
 
     def test_compile_c_sources(self):
-        if not self.gcc:
-            self.skipTest("gcc not found")
-        if not _compiler_works(self.gcc, "c"):
-            self.skipTest(f"gcc found at {self.gcc} but cannot compile a probe program")
+        self.check_native("c", ("gcc", "cc"), "-std=c99", """
+#include "test_stnd.h"
+#include "protocol_descriptor.h"
+#include <stdio.h>
 
-        include_dir = os.path.join(self.c_dir, "include")
-        source_dir = os.path.join(self.c_dir, "src")
-        sources = [
-            os.path.join(source_dir, "types.c"),
-            os.path.join(source_dir, "test_stnd.c"),
-        ]
-        for path in sources:
-            self.assertTrue(os.path.isfile(path), path)
-
-        with tempfile.TemporaryDirectory() as build_dir:
-            objects = []
-            for src in sources:
-                obj = os.path.join(build_dir, os.path.basename(src) + ".o")
-                result = subprocess.run(
-                    [self.gcc, "-std=c99", "-Wall", "-Wextra", "-c", src, "-o", obj, f"-I{include_dir}"],
-                    capture_output=True,
-                    text=True,
-                )
-                self.assertEqual(
-                    result.returncode,
-                    0,
-                    msg=f"Failed to compile {src}:\n{result.stderr}\n{result.stdout}",
-                )
-                objects.append(obj)
-
-            result = subprocess.run(
-                [self.gcc, "-o", os.path.join(build_dir, "test_stnd"), *objects],
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(
-                result.returncode,
-                0,
-                msg=f"Failed to link C objects:\n{result.stderr}\n{result.stdout}",
-            )
+int main(void) {
+    EepromReadParams request = {0x1234, 5};
+    uint8_t buf[3];
+    if (test_stnd_protocol_descriptor_size < 4 || test_stnd_protocol_descriptor[0] != 'H')
+        return 1;
+    if (serialize_EepromReadParams(&request, buf) != sizeof(buf))
+        return 2;
+    printf("%02x%02x%02x", buf[0], buf[1], buf[2]);
+    return 0;
+}
+""")
 
     def test_compile_cpp_sources(self):
-        if not self.gxx:
-            self.skipTest("g++ not found")
-        if not _compiler_works(self.gxx, "cpp"):
-            self.skipTest(f"g++ found at {self.gxx} but cannot compile a probe program")
+        self.check_native("cpp", ("g++", "c++"), "-std=c++17", """
+#include "protocol.h"
+#include <cstdio>
 
-        include_dir = os.path.join(self.cpp_dir, "include")
-        source_dir = os.path.join(self.cpp_dir, "src")
-        sources = [
-            "types.cpp",
-            "results.cpp",
-            "telemetry.cpp",
-            "commands.cpp",
-            "protocol_descriptor.cpp",
-            "handlers.cpp",
-            "server.cpp",
-        ]
-        for name in sources:
-            self.assertTrue(os.path.isfile(os.path.join(source_dir, name)), name)
+int main() {
+    using namespace hm::test_stnd;
+    commands::EepromRead::Params request{0x1234, 5};
+    uint8_t buf[3];
+    if (request.serialize(buf) != sizeof(buf))
+        return 1;
+    std::printf("%02x%02x%02x", buf[0], buf[1], buf[2]);
+    return 0;
+}
+""")
 
-        with tempfile.TemporaryDirectory() as build_dir:
-            objects = []
-            for name in sources:
-                src = os.path.join(source_dir, name)
-                obj = os.path.join(build_dir, name + ".o")
-                result = subprocess.run(
-                    [self.gxx, "-std=c++17", "-Wall", "-Wextra", "-c", src, "-o", obj, f"-I{include_dir}"],
-                    capture_output=True,
-                    text=True,
-                )
-                self.assertEqual(
-                    result.returncode,
-                    0,
-                    msg=f"Failed to compile {src}:\n{result.stderr}\n{result.stdout}",
-                )
-                objects.append(obj)
-
+    def test_generated_python_payload(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            generate_protocol(self.schema, "python", tmp)
             result = subprocess.run(
-                [self.gxx, "-o", os.path.join(build_dir, "protocol"), *objects],
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(
-                result.returncode,
-                0,
-                msg=f"Failed to link C++ objects:\n{result.stderr}\n{result.stdout}",
-            )
-
-
-if __name__ == "__main__":
-    unittest.main()
+                [sys.executable, "-c",
+                 "from test_stnd.protocol import EepromRead; "
+                 "print(EepromRead(0x1234, 5).params_to_bytes().hex())"],
+                cwd=Path(tmp) / "python", capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(bytes.fromhex(result.stdout), self.expected)

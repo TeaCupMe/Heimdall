@@ -118,6 +118,11 @@ class HpdRoundtripTests(unittest.TestCase):
         decoded_model = build_protocol_model(decoded)
         _models_equivalent(self.model, decoded_model)
 
+    def test_small_protocol_includes_metadata_in_frame_limits(self):
+        model = build_protocol_model({"module": {"name": "small"}, "protocol_version": "2.0"})
+        self.assertEqual(model.max_request_frame_size, 6)
+        self.assertEqual(model.max_reply_frame_size, 11)
+
     def test_crc_detects_corruption(self):
         blob = bytearray(encode_protocol(self.protocol))
         blob[20] ^= 0xFF

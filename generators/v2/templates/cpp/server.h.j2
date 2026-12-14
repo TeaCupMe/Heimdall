@@ -15,6 +15,7 @@ namespace hm::{{ model.module_name }} {
 
 class Protocol {
 public:
+    static constexpr size_t kMaxRequestFrameSize = {{ model.max_request_frame_size }};
     static constexpr size_t kMaxReplyFrameSize = {{ model.max_reply_frame_size }};
 
     /**

@@ -4,7 +4,8 @@ from jinja2 import Environment, FileSystemLoader
 
 from generators.Generator import Generator
 from generators.cmake_manifest import write_cmake_manifest
-from generators.v2.descriptor import encode_protocol_model, render_descriptor_header
+from generators.v2 import hpd_wire
+from generators.v2.descriptor import descriptor_crc32, encode_protocol_model
 from generators.v2.log_utils import log_descriptor_size, log_file_written, log_section_done, log_section_start
 from generators.v2.model import ProtocolModel, build_protocol_model
 
@@ -28,7 +29,7 @@ class CGenerator(Generator):
             self._render(env, model, template_name, path)
         log_section_done(self.logger, section, len(outputs))
 
-    def _write_protocol_descriptor(self, model: ProtocolModel, include_dir: str) -> None:
+    def _write_protocol_descriptor(self, env: Environment, model: ProtocolModel, include_dir: str) -> None:
         blob = encode_protocol_model(model, include_descriptions=True)
         log_descriptor_size(self.logger, blob)
         bin_path = os.path.join(include_dir, "protocol_descriptor.bin")
@@ -36,7 +37,10 @@ class CGenerator(Generator):
         with open(bin_path, "wb") as file:
             file.write(blob)
         with open(header_path, "w", encoding="utf-8") as file:
-            file.write(render_descriptor_header(blob, module_name=model.module_name))
+            file.write(env.get_template("protocol_descriptor.h.j2").render(
+                module=model.module_name, blob=blob, crc=descriptor_crc32(blob[:-4]),
+                hpd_wire=hpd_wire,
+            ))
         log_file_written(self.logger, bin_path)
         log_file_written(self.logger, header_path)
 
@@ -106,7 +110,7 @@ class CGenerator(Generator):
             ],
         )
         log_section_start(self.logger, "protocol descriptor (HPD)")
-        self._write_protocol_descriptor(model, include_dir)
+        self._write_protocol_descriptor(env, model, include_dir)
         log_section_done(self.logger, "protocol descriptor (HPD)", 2)
 
         generated_paths = [

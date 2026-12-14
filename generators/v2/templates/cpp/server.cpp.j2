@@ -99,7 +99,7 @@ size_t Protocol::request_frame_size(uint8_t code) {
         return 1;
     }
     if (code == descriptor::kChunkCode) {
-        return 6;
+        return {{ hpd_wire.CHUNK_REQUEST_SIZE }};
     }
     return frame_size_for<
 {% for entry in entries %}
@@ -122,7 +122,7 @@ size_t Protocol::process(
         return descriptor::process_info(out, out_len);
     }
     if (code == descriptor::kChunkCode) {
-        if (in_len < 6) {
+        if (in_len < {{ hpd_wire.CHUNK_REQUEST_SIZE }}) {
             return 0;
         }
         const uint32_t offset = unpack_uint32(in + 1);

@@ -1,0 +1,30 @@
+/* Generated Heimdall Protocol Descriptor. */
+#ifndef HM_{{ module.upper() }}_PROTOCOL_DESCRIPTOR_H
+#define HM_{{ module.upper() }}_PROTOCOL_DESCRIPTOR_H
+
+#include <stdint.h>
+#include <stddef.h>
+
+static const uint8_t {{ module }}_protocol_descriptor[] = {
+{% for row in blob | batch(12) %}
+{{ "    " }}{% for byte in row %}0x{{ "%02x" | format(byte) }}{% if not loop.last %}, {% endif %}{% endfor %},
+{% endfor %}
+};
+static const size_t {{ module }}_protocol_descriptor_size = sizeof({{ module }}_protocol_descriptor);
+static const uint32_t {{ module }}_protocol_descriptor_crc32 = 0x{{ "%08x" | format(crc) }}u;
+
+#ifdef __cplusplus
+// Retain the descriptor interface used by C++ consumers of the C output.
+namespace hm::{{ module }}::descriptor {
+static constexpr auto& kProtocolDescriptor = {{ module }}_protocol_descriptor;
+static const size_t kProtocolDescriptorSize = sizeof(kProtocolDescriptor);
+static const uint32_t kProtocolDescriptorCrc32 = {{ module }}_protocol_descriptor_crc32;
+static constexpr uint8_t kInfoCode = {{ hpd_wire.INFO_CODE }};
+static constexpr uint8_t kChunkCode = {{ hpd_wire.CHUNK_CODE }};
+static constexpr uint8_t kFormatVersion = {{ blob[3] }};
+size_t process_info(uint8_t* out, size_t out_len);
+size_t process_chunk(uint32_t offset, uint8_t max_len, uint8_t* out, size_t out_len);
+}
+#endif
+
+#endif

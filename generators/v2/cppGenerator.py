@@ -5,6 +5,7 @@ from jinja2 import Environment, FileSystemLoader
 
 from generators.Generator import Generator
 from generators.cmake_manifest import write_cmake_manifest
+from generators.v2 import hpd_wire
 from generators.v2.descriptor import encode_protocol_model, render_descriptor_header
 from generators.v2.log_utils import log_descriptor_size, log_file_written, log_section_done, log_section_start
 from generators.v2.model import ProtocolModel, build_protocol_model
@@ -97,6 +98,7 @@ class CppGenerator(Generator):
         )
 
         os.makedirs(include_dir, exist_ok=True)
+        env.globals["hpd_wire"] = hpd_wire
         os.makedirs(source_dir, exist_ok=True)
         self.logger.debug("C++ output: include=%s, src=%s", include_dir, source_dir)
 

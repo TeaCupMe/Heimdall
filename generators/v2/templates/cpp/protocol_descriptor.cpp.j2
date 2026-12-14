@@ -13,8 +13,8 @@ namespace hm::{{ model.module_name }}::descriptor {
 
 namespace {
 
-static constexpr size_t kInfoPayloadSize = 9;
-static constexpr size_t kChunkHeaderSize = 5;
+static constexpr size_t kInfoPayloadSize = {{ hpd_wire.INFO_PAYLOAD.size }};
+static constexpr size_t kChunkHeaderSize = {{ hpd_wire.CHUNK_FIELDS.size }};
 static constexpr size_t kMaxChunkPayload =
     {{ model.max_reply_frame_size }} - 2 - kChunkHeaderSize;
 

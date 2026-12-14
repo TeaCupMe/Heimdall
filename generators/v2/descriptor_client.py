@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import struct
 from collections.abc import Callable
 
+from generators.v2 import hpd_wire
 from generators.v2.descriptor import (
     HPD_CHUNK_CODE,
     HPD_INFO_CODE,
@@ -14,8 +14,8 @@ from generators.v2.descriptor import (
 )
 
 REPLY_STATUS_SUCCESS = 0
-INFO_PAYLOAD_SIZE = 9
-CHUNK_HEADER_SIZE = 5
+INFO_PAYLOAD_SIZE = hpd_wire.INFO_PAYLOAD.size
+CHUNK_HEADER_SIZE = hpd_wire.CHUNK_FIELDS.size
 
 TransportFn = Callable[[bytes], bytes]
 
@@ -31,9 +31,7 @@ def _parse_info_response(response: bytes) -> tuple[int, int, int]:
         raise HpdFetchError(f"Unexpected info response code 0x{response[0]:02X}")
     if response[1] != REPLY_STATUS_SUCCESS:
         raise HpdFetchError(f"HPD info request failed with status {response[1]}")
-    total_size = struct.unpack_from("<I", response, 2)[0]
-    crc32 = struct.unpack_from("<I", response, 6)[0]
-    format_version = response[10]
+    total_size, crc32, format_version = hpd_wire.INFO_PAYLOAD.unpack_from(response, 2)
     if format_version not in (1, 2, 3):
         raise HpdFetchError(f"Unsupported HPD format version {format_version}")
     return total_size, crc32, format_version
@@ -46,9 +44,9 @@ def _parse_chunk_response(response: bytes) -> tuple[int, bytes]:
         raise HpdFetchError(f"Unexpected chunk response code 0x{response[0]:02X}")
     if response[1] != REPLY_STATUS_SUCCESS:
         raise HpdFetchError(f"HPD chunk request failed with status {response[1]}")
-    offset = struct.unpack_from("<I", response, 2)[0]
-    length = response[6]
-    data = response[7 : 7 + length]
+    offset, length = hpd_wire.CHUNK_FIELDS.unpack_from(response, 2)
+    start = 2 + CHUNK_HEADER_SIZE
+    data = response[start : start + length]
     if len(data) != length:
         raise HpdFetchError("HPD chunk payload truncated")
     return offset, data
@@ -68,7 +66,7 @@ def fetch_hpd(transport: TransportFn, *, chunk_size: int = 64) -> bytes:
     blob = bytearray(total_size)
     offset = 0
     while offset < total_size:
-        request = bytes([HPD_CHUNK_CODE]) + struct.pack("<IB", offset, chunk_size)
+        request = bytes([HPD_CHUNK_CODE]) + hpd_wire.CHUNK_FIELDS.pack(offset, chunk_size)
         chunk_response = transport(request)
         chunk_offset, chunk_data = _parse_chunk_response(chunk_response)
         if chunk_offset != offset:
@@ -115,18 +113,17 @@ class BlobTransport:
             if len(request) != 1:
                 raise HpdFetchError("Invalid info request size")
             crc = descriptor_crc32(self._blob[:-4])
-            body = struct.pack("<II B", len(self._blob), crc, self._blob[3])
+            body = hpd_wire.INFO_PAYLOAD.pack(len(self._blob), crc, self._blob[3])
             return bytes([HPD_INFO_CODE, REPLY_STATUS_SUCCESS]) + body
         if code == HPD_CHUNK_CODE:
-            if len(request) != 6:
+            if len(request) != hpd_wire.CHUNK_REQUEST_SIZE:
                 raise HpdFetchError("Invalid chunk request size")
-            offset = struct.unpack_from("<I", request, 1)[0]
-            max_len = request[5]
+            offset, max_len = hpd_wire.CHUNK_FIELDS.unpack_from(request, 1)
             if offset > len(self._blob):
                 raise HpdFetchError("Chunk offset out of range")
             remaining = len(self._blob) - offset
             chunk = min(remaining, max_len, self._max_chunk_payload)
             data = self._blob[offset : offset + chunk]
-            header = struct.pack("<I B", offset, len(data))
+            header = hpd_wire.CHUNK_FIELDS.pack(offset, len(data))
             return bytes([HPD_CHUNK_CODE, REPLY_STATUS_SUCCESS]) + header + data
         raise HpdFetchError(f"Unsupported request code 0x{code:02X}")
