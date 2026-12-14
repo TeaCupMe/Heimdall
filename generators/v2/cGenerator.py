@@ -109,7 +109,11 @@ class CGenerator(Generator):
         self._write_protocol_descriptor(model, include_dir)
         log_section_done(self.logger, "protocol descriptor (HPD)", 2)
 
-        source_files = ["types.c", f"{model.module_name}.c"]
-        write_cmake_manifest(output_dir, include_dir, source_files, "c")
+        generated_paths = [
+            os.path.join(include_dir, name)
+            for name in ("pack.h", "types.h", "protocol_descriptor.bin", "protocol_descriptor.h")
+        ]
+        generated_paths.extend([module_header, module_source, os.path.join(source_dir, "types.c")])
+        write_cmake_manifest(output_dir, include_dir, generated_paths, "c")
         log_file_written(self.logger, os.path.join(output_dir, "heimdall_targets.cmake"))
         self.logger.info("CMake manifest written successfully")

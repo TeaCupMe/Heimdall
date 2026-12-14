@@ -104,8 +104,11 @@ class CppGenerator(Generator):
         command_count = len(model.regular_commands)
         telemetry_count = len(model.telemetry)
 
+        generated_paths = []
+
         def section(name: str, outputs: list[tuple[str, str]]) -> None:
             self._render_section(env, model, name, outputs, handlers_mode=handlers)
+            generated_paths.extend(path for _, path in outputs)
 
         section("pack utilities", [("pack.h.j2", os.path.join(include_dir, "pack.h"))])
         section(
@@ -175,17 +178,11 @@ class CppGenerator(Generator):
         )
         log_section_done(self.logger, "protocol descriptor (HPD)", 3)
 
-        source_files = [
-            "types.cpp",
-            "results.cpp",
-            "telemetry.cpp",
-            "commands.cpp",
-            "protocol_descriptor.cpp",
-            "server.cpp",
-        ]
-        if handlers == "stub":
-            source_files.insert(4, "handlers.cpp")
-
-        write_cmake_manifest(output_dir, include_dir, source_files, "cpp")
+        generated_paths.extend([
+            os.path.join(include_dir, "protocol_descriptor.bin"),
+            os.path.join(include_dir, "protocol_descriptor.h"),
+            os.path.join(source_dir, "protocol_descriptor.cpp"),
+        ])
+        write_cmake_manifest(output_dir, include_dir, generated_paths, "cpp")
         log_file_written(self.logger, os.path.join(output_dir, "heimdall_targets.cmake"))
         self.logger.info("CMake manifest written successfully")
