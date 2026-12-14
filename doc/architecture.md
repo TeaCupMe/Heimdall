@@ -69,8 +69,9 @@ YAML описывает:
 | `telemetry` | Структуры телеметрии; для каждой автоматически создаётся GET-команда |
 | `commands` | Обычные команды: `params`, `response`, опционально явный `code` |
 
-Коды команд назначаются автоматически (сначала telemetry-get, затем commands),
-если `code` не задан. Диапазон: `0…255`, кроме зарезервированных `0xFE` / `0xFF`
+Поле `code` доступно в `telemetry` и `commands`. Генератор резервирует явные коды
+и назначает свободные остальным записям (сначала telemetry-get, затем commands).
+Диапазон: `0…255`, кроме зарезервированных `0xFE` / `0xFF`
 (meta-команды HPD).
 
 `ProtocolModel` считает wire-размеры кадров (`max_request_frame_size`,
@@ -108,7 +109,9 @@ output/
 ## HPD (Heimdall Protocol Descriptor)
 
 Компактный бинарный снимок протокола для flash. При генерации C/C++ blob
-вшивается в `protocol_descriptor.h` (по умолчанию HPD v2 + zlib).
+вшивается в `protocol_descriptor.h`. Генератор C99 экспортирует массив
+`<module>_protocol_descriptor`, его размер и CRC32. Выбор между HPD v2 и v3
+зависит от кодов GET в схеме. Обе версии поддерживают zlib.
 
 Хост может:
 
