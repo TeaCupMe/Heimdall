@@ -36,26 +36,31 @@ types:
 
 telemetry:
   - name: Version
+    code: 0
     description: "Версия прошивки стенда"
     fields:
       - { name: version, type: Version, description: "Версия прошивки стенда" }
 
   - name: Status
+    code: 1
     description: "Статус тестируемого устройства"
     fields:
       - { name: isPresent, type: bool, description: "Присутствует ли тестируемое устройство" }
       - { name: jigId, type: uint64_t, description: "ID оснастки" }
   
   - name: AdcValues
+    code: 2
     description: "Значения АЦП"
     fields:
       - { name: values, type: FloatArray24, description: "Напряжение на канале" }
 
 commands:
   - name: Reset
+    code: 3
     description: "Перезагрузка стенда"
 
   - name: GpioInitOutput
+    code: 4
     description: "Инициализация пина как output"
     params:
       - { name: pin, type: uint8_t, description: "Номер пина (1-40)" }
@@ -63,18 +68,21 @@ commands:
       - { name: open_drain, type: bool, description: "0 - push-pull, 1 - open-drain" }
 
   - name: GpioInitInput
+    code: 5
     description: "Инициализация пина как input"
     params:
       - { name: pin, type: uint8_t }
       - { name: pull, type: uint8_t, description: "0 - no pull, 1 - pull-up, 2 - pull-down" }
 
   - name: GpioSet
+    code: 6
     description: "Установка состояния пина"
     params:
       - { name: pin, type: uint8_t }
       - { name: value, type: bool }
 
   - name: GpioRead
+    code: 7
     description: "Чтение состояния пина"
     params:
       - { name: pin, type: uint8_t }
@@ -82,11 +90,13 @@ commands:
       - { name: value, type: bool, description: "Состояние пина" }
 
   - name: GpioDeinit
+    code: 8
     description: "Деинициализация пина (возврат в состояние по умолчанию)"
     params:
       - { name: pin, type: uint8_t }
 
   - name: AdcRead
+    code: 9
     description: "Чтение напряжения на канале АЦП"
     params:
       - { name: channel, type: uint8_t, description: "Номер канала АЦП" }
@@ -94,6 +104,7 @@ commands:
       - { name: value, type: float, description: "Напряжение на канале" }
 
   - name: EepromRead
+    code: 10
     description: "Чтение данных из EEPROM оснастки"
     params:
       - { name: address, type: uint16_t, description: "Адрес в EEPROM" }
@@ -102,6 +113,7 @@ commands:
       - { name: data, type: ByteArray64, description: "Прочитанные данные" }
 
   - name: I2cProbe
+    code: 11
     description: "Проверка наличия устройства на шине I2C"
     params:
       - { name: i2c, type: uint8_t, description: "Номер I2C" }
@@ -110,6 +122,7 @@ commands:
       - { name: isPresent, type: bool, description: "Присутствие устройства на шине" }
 
   - name: I2cReadRegister
+    code: 12
     description: "Чтение данных из регистра устройства I2C"
     params:
       - { name: i2c, type: uint8_t, description: "Номер I2C" }
@@ -120,6 +133,7 @@ commands:
       - { name: data, type: ByteArray8, description: "Данные" }
 
   - name: I2cWriteRegister
+    code: 13
     description: "Запись данных в регистр I2C"
     params:
       - { name: i2c, type: uint8_t, description: "Номер I2C" }
@@ -128,6 +142,7 @@ commands:
       - { name: data, type: uint8_t, description: "Данные для записи" }
 
   - name: I2cWrite
+    code: 14
     description: "Отправка данных на устройство I2C без регистра"
     params:
       - { name: i2c, type: uint8_t, description: "Номер I2C" }
@@ -135,6 +150,7 @@ commands:
       - { name: data, type: uint8_t, description: "Данные для отправки" }
 
   - name: I2cRead
+    code: 15
     description: "Чтение данных с устройства I2C"
     params:
       - { name: i2c, type: uint8_t, description: "Номер I2C" }
@@ -144,12 +160,14 @@ commands:
       - { name: data, type: ByteArray64, description: "Принятые данные" }
 
   - name: SpiSend
+    code: 16
     description: "Отправка данных по SPI"
     params:
       - { name: spi_num, type: uint8_t, description: "Номер SPI (1,2...)" }
       - { name: data, type: ByteArray16, description: "Данные для отправки" }
 
   - name: SpiReceive
+    code: 17
     description: "Прием данных по SPI (с отправкой dummy байт)"
     params:
       - { name: spi_num, type: uint8_t }
@@ -158,6 +176,7 @@ commands:
       - { name: data, type: ByteArray64, description: "Принятые данные" }
 
   - name: SpiExchange
+    code: 18
     description: "Полнодуплексный обмен по SPI (отправка и прием одновременно)"
     params:
       - { name: spi_num, type: uint8_t }
@@ -166,12 +185,14 @@ commands:
       - { name: rx_data, type: ByteArray64, description: "Принятые данные" }
 
   - name: UartSend
+    code: 19
     description: "Отправка данных по UART"
     params:
       - { name: uart_num, type: uint8_t, description: "Номер UART (1,2...)" }
       - { name: data, type: ByteArray64, description: "Данные для отправки" }
 
   - name: UartReceive
+    code: 20
     description: "Ожидание и прием данных по UART с таймаутом"
     params:
       - { name: uart_num, type: uint8_t }
@@ -181,6 +202,7 @@ commands:
       - { name: data, type: ByteArray64, description: "Принятые данные" }
 
   - name: InitI2c
+    code: 21
     description: "Инициализация модуля I2C с указанием пинов"
     params:
       - { name: i2c_num, type: uint8_t, description: "Номер I2C (1,2,3)" }
@@ -189,11 +211,13 @@ commands:
       - { name: speed, type: uint32_t, description: "Частота в Гц (например, 100000)" }
 
   - name: DeinitI2c
+    code: 22
     description: "Деинициализация модуля I2C"
     params:
       - { name: i2c_num, type: uint8_t }
 
   - name: InitSpi
+    code: 23
     description: "Инициализация модуля SPI"
     params:
       - { name: spi_num, type: uint8_t }
@@ -202,11 +226,13 @@ commands:
       - { name: bit_order, type: uint8_t, description: "0 - MSB first, 1 - LSB first" }
 
   - name: DeinitSpi
+    code: 24
     description: "Деинициализация модуля SPI"
     params:
       - { name: spi_num, type: uint8_t }
 
   - name: InitUart
+    code: 25
     description: "Инициализация модуля UART"
     params:
       - { name: uart_num, type: uint8_t }
@@ -216,6 +242,7 @@ commands:
       - { name: data_bits, type: uint8_t, description: "5-8" }
 
   - name: DeinitUart
+    code: 26
     description: "Деинициализация модуля UART"
     params:
       - { name: uart_num, type: uint8_t }

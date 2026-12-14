@@ -6,6 +6,7 @@ import yaml
 from generators.v2.model import build_protocol_model
 from generators.v2.types import (
     ArrayType,
+    EnumType,
     PrimitiveType,
     StructType,
     TypeRegistry,
@@ -68,6 +69,66 @@ class TypeRegistryTests(unittest.TestCase):
         registry = TypeRegistry([])
         with self.assertRaises(ValueError):
             registry.resolve("MissingType", "test")
+
+    def test_enum_type(self):
+        registry = TypeRegistry(
+            [
+                {
+                    "name": "Scale",
+                    "kind": "enum",
+                    "base": "uint8_t",
+                    "values": [
+                        {"name": "G2", "value": 0},
+                        {"name": "G4", "value": 1},
+                        {"name": "G8", "value": 2},
+                    ],
+                },
+                {
+                    "name": "Config",
+                    "kind": "struct",
+                    "fields": [{"name": "scale", "type": "Scale"}],
+                },
+            ]
+        )
+        scale = registry.resolve("Scale")
+        self.assertIsInstance(scale, EnumType)
+        self.assertEqual(scale.size(), 1)
+        self.assertEqual(scale.base.canonical_name, "uint8_t")
+        self.assertEqual([v.name for v in scale.values], ["G2", "G4", "G8"])
+        self.assertIn("enum class Scale : uint8_t", scale.cpp_enum_block())
+        self.assertIn("Scale_G2 = 0", scale.c_typedef_block())
+
+        config = registry.resolve("Config")
+        self.assertIsInstance(config, StructType)
+        self.assertIsInstance(config.fields[0].type, EnumType)
+        self.assertEqual(config.size(), 1)
+
+    def test_enum_rejects_bad_base_and_duplicates(self):
+        with self.assertRaises(ValueError):
+            TypeRegistry(
+                [
+                    {
+                        "name": "Bad",
+                        "kind": "enum",
+                        "base": "float",
+                        "values": [{"name": "A", "value": 0}],
+                    }
+                ]
+            )
+        with self.assertRaises(ValueError):
+            TypeRegistry(
+                [
+                    {
+                        "name": "Dup",
+                        "kind": "enum",
+                        "base": "uint8_t",
+                        "values": [
+                            {"name": "A", "value": 0},
+                            {"name": "B", "value": 0},
+                        ],
+                    }
+                ]
+            )
 
 
 class ProtocolModelTests(unittest.TestCase):

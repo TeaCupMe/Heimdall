@@ -13,7 +13,7 @@ from generators.run import generate_protocol, load_protocol, package_version, va
 
 class RunApiTests(unittest.TestCase):
     def test_package_version(self):
-        self.assertEqual(package_version(), "0.2.0")
+        self.assertEqual(package_version(), "0.3.0")
 
     def test_validate_protocol_v2(self):
         with open("protocol/protocol_v2.yaml", encoding="utf-8") as file:
@@ -45,6 +45,31 @@ class RunApiTests(unittest.TestCase):
             )
             self.assertTrue(os.path.isfile(os.path.join(tmp, "include", "handlers.h")))
             self.assertFalse(os.path.exists(os.path.join(tmp, "src", "handlers.cpp")))
+
+    def test_generate_cpp_handlers_object(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            generate_protocol(
+                "examples/device-wrapper/protocol/protocol.yaml",
+                "cpp",
+                tmp,
+                handlers="object",
+            )
+            self.assertFalse(os.path.exists(os.path.join(tmp, "include", "handlers.h")))
+            self.assertFalse(os.path.exists(os.path.join(tmp, "src", "handlers.cpp")))
+            server_h = os.path.join(tmp, "include", "server.h")
+            self.assertTrue(os.path.isfile(server_h))
+            with open(server_h, encoding="utf-8") as file:
+                text = file.read()
+            self.assertIn("bind()", text)
+            self.assertIn("virtual", text)
+            self.assertIn("process(", text)
+            with self.assertRaises(ValueError):
+                generate_protocol(
+                    "examples/device-wrapper/protocol/protocol.yaml",
+                    "c",
+                    tmp,
+                    handlers="object",
+                )
 
     def test_generate_python_layout(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -97,6 +122,15 @@ class CliTests(unittest.TestCase):
         self.assertTrue(
             os.path.isfile("examples/descriptor-demo/build/generated/include/protocol_descriptor.bin")
         )
+
+    def test_device_wrapper_demo_script(self):
+        result = subprocess.run(
+            [sys.executable, "examples/device-wrapper/run_demo.py"],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertIn("All demos OK", result.stdout)
 
     def test_cli_generate_cpp(self):
         with tempfile.TemporaryDirectory() as tmp:

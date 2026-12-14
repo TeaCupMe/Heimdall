@@ -6,7 +6,7 @@ Heimdall держит **одно описание протокола** (YAML) и
 для прошивки (C/C++) и хоста (Python). Цель — не писать вручную сериализацию,
 коды команд и диспетчер кадров.
 
-Версия пакета: см. [`VERSION`](../VERSION) (сейчас `0.2.0`).
+Версия пакета: см. [`VERSION`](../VERSION) (сейчас `0.3.0`).
 Мажорная версия в YAML (`protocol_version: 2.x`) выбирает генератор v2.
 
 ## Высокоуровневый поток
@@ -69,8 +69,9 @@ YAML описывает:
 | `telemetry` | Структуры телеметрии; для каждой автоматически создаётся GET-команда |
 | `commands` | Обычные команды: `params`, `response`, опционально явный `code` |
 
-Коды команд назначаются автоматически (сначала telemetry-get, затем commands),
-если `code` не задан. Диапазон: `0…255`, кроме зарезервированных `0xFE` / `0xFF`
+Поле `code` доступно в `telemetry` и `commands`. Генератор резервирует явные коды
+и назначает свободные остальным записям (сначала telemetry-get, затем commands).
+Диапазон: `0…255`, кроме зарезервированных `0xFE` / `0xFF`
 (meta-команды HPD).
 
 `ProtocolModel` считает wire-размеры кадров (`max_request_frame_size`,
@@ -97,6 +98,8 @@ output/
 - Meta-команды HPD обрабатываются **внутри** `server.cpp`, до диспетчера команд.
 - `HANDLERS none` — только объявления; реализацию пишете в прошивке.
 - `HANDLERS stub` — weak-заглушки для прототипирования.
+- `HANDLERS object` — `Protocol` как ABC: virtual `handle` + instance `process`/`bind()`;
+  `handlers.h` не генерируется. Класс устройства наследует `Protocol` (см. `examples/device-wrapper`).
 
 ## C и Python
 
@@ -106,7 +109,9 @@ output/
 ## HPD (Heimdall Protocol Descriptor)
 
 Компактный бинарный снимок протокола для flash. При генерации C/C++ blob
-вшивается в `protocol_descriptor.h` (по умолчанию HPD v2 + zlib).
+вшивается в `protocol_descriptor.h`. Генератор C99 экспортирует массив
+`<module>_protocol_descriptor`, его размер и CRC32. Выбор между HPD v2 и v3
+зависит от кодов GET в схеме. Обе версии поддерживают zlib.
 
 Хост может:
 

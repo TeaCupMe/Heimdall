@@ -34,7 +34,21 @@ Heimdall как git submodule. CMake вызывает `heimdall_generate` на �
 
 **Зачем:** отладка транспорта и framing отдельно от бизнес-логики.
 
-## 5. CI: validate + generate + compile
+## 5. Устройство-обёртка (`handlers=object`) + HeimdallHub
+
+Класс датчика (IntroSatLib и т.п.) наследует сгенерированный `Protocol`,
+реализует `handle` как методы и регистрирует `device.bind()` в Hub:
+
+```cpp
+hub.add_local(endpoint, device.bind());
+```
+
+Без отдельного proxy `Handlers` / второго экземпляра `Protocol`. Один bound-instance
+на module (несколько одинаковых датчиков → разные `module.name` или свой trampoline).
+
+См. [examples/device-wrapper](../examples/device-wrapper).
+
+## 6. CI: validate + generate + compile
 
 В пайплайне:
 
@@ -45,12 +59,12 @@ Heimdall как git submodule. CMake вызывает `heimdall_generate` на �
 **Зачем:** ловить несовместимые коды, oversized frames и поломку шаблонов
 до прошивки железа.
 
-## 6. Документация и контракт для команды
+## 7. Документация и контракт для команды
 
 YAML (и восстановленный из HPD) — читаемое описание API устройства:
 имена команд, поля, описания. Можно генерировать docs или сверять PR по diff YAML.
 
-## 7. Что пока не входит в Heimdall
+## 8. Что пока не входит в Heimdall
 
 | Задача | Где решать |
 |--------|------------|

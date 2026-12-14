@@ -12,7 +12,9 @@
 #include "requests.h"
 #include "commands.h"
 #include "client.h"
+{% if handlers_mode != 'object' %}
 #include "handlers.h"
+{% endif %}
 #include "server.h"
 #include "protocol_descriptor.h"
 

@@ -35,6 +35,9 @@ PRIMITIVE_DEFS = {
 
 INLINE_ARRAY_RE = re.compile(r"^(?P<base>[A-Za-z_][A-Za-z0-9_]*)\[(?P<length>\d+)\]$")
 
+# Underlying wire types allowed for kind: enum
+ENUM_BASES = frozenset({"uint8_t", "uint16_t", "uint32_t"})
+
 
 def normalize_type_name(type_name: str) -> str:
     type_name = type_name.strip()
@@ -161,6 +164,118 @@ class PrimitiveType(Type):
             f"{var_name} = struct.unpack('<{pack}', {data_expr}[{offset_expr}:{offset_expr} + {size}])[0]",
             f"{offset_expr} += {size}",
         ]
+
+
+@dataclass(frozen=True)
+class EnumValue:
+    name: str
+    value: int
+
+
+@dataclass
+class EnumType(Type):
+    """Named enum over an unsigned primitive (wire size = base size)."""
+
+    name: str
+    base: PrimitiveType
+    values: list[EnumValue] = field(default_factory=list)
+
+    @property
+    def type_name(self) -> str:
+        return self.name
+
+    def size(self) -> int:
+        return self.base.size()
+
+    def is_named(self) -> bool:
+        return True
+
+    def c_type_name(self) -> str:
+        return self.name
+
+    def c_member_decl(self, field_name: str) -> str:
+        return f"{self.name} {field_name};"
+
+    def cpp_member_decl(self, field_name: str) -> str:
+        return f"{self.name} {field_name};"
+
+    def cpp_qualified_member_decl(self, field_name: str) -> str:
+        return f"types::{self.name} {field_name};"
+
+    def pack_fn(self) -> str:
+        return PRIMITIVE_DEFS[self.base.canonical_name]["pack_fn"]
+
+    def unpack_fn(self) -> str:
+        return PRIMITIVE_DEFS[self.base.canonical_name]["unpack_fn"]
+
+    def underlying_c_type(self) -> str:
+        return self.base.c_type_name()
+
+    def c_typedef_block(self) -> str:
+        lines = ["typedef enum {"]
+        for entry in self.values:
+            lines.append(f"    {self.name}_{entry.name} = {entry.value},")
+        lines.append(f"}} {self.name};")
+        return "\n".join(lines)
+
+    def cpp_enum_block(self) -> str:
+        lines = [f"enum class {self.name} : {self.underlying_c_type()} {{"]
+        for entry in self.values:
+            lines.append(f"    {entry.name} = {entry.value},")
+        lines.append("};")
+        return "\n".join(lines)
+
+    def c_serialize(self, access: str, buf_ptr: str) -> list[str]:
+        return [
+            f"{buf_ptr} += serialize_{self.name}(&{access}, {buf_ptr});",
+        ]
+
+    def c_deserialize(self, buf_ptr: str, access: str) -> list[str]:
+        return [
+            f"deserialize_{self.name}({buf_ptr}, &{access});",
+            f"{buf_ptr} += {self.size()};",
+        ]
+
+    def cpp_serialize(self, access: str, buf_ptr: str, qualified: bool = False) -> list[str]:
+        underlying = self.underlying_c_type()
+        return [
+            f"{self.pack_fn()}(static_cast<{underlying}>({access}), {buf_ptr});",
+            f"{buf_ptr} += {self.size()};",
+        ]
+
+    def cpp_deserialize(self, buf_ptr: str, access: str, qualified: bool = False) -> list[str]:
+        type_name = f"types::{self.name}" if qualified else self.name
+        return [
+            f"{access} = static_cast<{type_name}>({self.unpack_fn()}({buf_ptr}));",
+            f"{buf_ptr} += {self.size()};",
+        ]
+
+    def py_annotation(self) -> str:
+        return self.name
+
+    def py_serialize(self, access: str) -> str:
+        pack = PRIMITIVE_DEFS[self.base.canonical_name]["pack"]
+        return f"struct.pack('<{pack}', int({access}))"
+
+    def py_deserialize(self, data_expr: str, offset_expr: str, var_name: str) -> list[str]:
+        pack = PRIMITIVE_DEFS[self.base.canonical_name]["pack"]
+        size = self.size()
+        return [
+            f"{var_name} = {self.name}(struct.unpack('<{pack}', {data_expr}[{offset_expr}:{offset_expr} + {size}])[0])",
+            f"{offset_expr} += {size}",
+        ]
+
+    def value_by_name(self, name: str) -> int:
+        for entry in self.values:
+            if entry.name == name:
+                return entry.value
+        raise KeyError(name)
+
+    def name_by_value(self, value: int) -> str | None:
+        for entry in self.values:
+            if entry.value == value:
+                return entry.name
+        return None
 
 
 @dataclass
@@ -475,6 +590,9 @@ class TypeRegistry:
                             raise ValueError(f"Array '{name}' base must be primitive")
                         self._types[name] = ArrayType(name=name, base=base, length=length)
                         progress = True
+                    elif kind == "enum":
+                        self._types[name] = self._build_enum(name, type_def)
+                        progress = True
                     else:
                         raise ValueError(f"Unsupported type kind '{kind}' for '{name}'")
                 except ValueError as exc:
@@ -488,11 +606,47 @@ class TypeRegistry:
             unresolved = ", ".join(t["name"] for t in pending)
             raise ValueError(f"Failed to resolve types due to unknown references: {unresolved}")
 
+    def _build_enum(self, name: str, type_def: dict) -> EnumType:
+        if "base" not in type_def:
+            raise ValueError(f"Enum '{name}' must specify 'base'")
+        base_name = normalize_type_name(type_def["base"])
+        if base_name not in ENUM_BASES:
+            raise ValueError(
+                f"Enum '{name}' base must be one of {sorted(ENUM_BASES)}, got '{type_def['base']}'"
+            )
+        base = self._primitives[base_name]
+        raw_values = type_def.get("values") or []
+        if not raw_values:
+            raise ValueError(f"Enum '{name}' must contain at least one value")
+
+        bits = base.size() * 8
+        max_value = (1 << bits) - 1
+        seen_names: set[str] = set()
+        seen_values: set[int] = set()
+        values: list[EnumValue] = []
+        for entry in raw_values:
+            if "name" not in entry or "value" not in entry:
+                raise ValueError(f"Enum '{name}' values must contain 'name' and 'value'")
+            entry_name = str(entry["name"])
+            entry_value = int(entry["value"])
+            if entry_name in seen_names:
+                raise ValueError(f"Enum '{name}' duplicate value name '{entry_name}'")
+            if entry_value in seen_values:
+                raise ValueError(f"Enum '{name}' duplicate numeric value {entry_value}")
+            if not 0 <= entry_value <= max_value:
+                raise ValueError(
+                    f"Enum '{name}.{entry_name}' value {entry_value} out of range for {base_name}"
+                )
+            seen_names.add(entry_name)
+            seen_values.add(entry_value)
+            values.append(EnumValue(name=entry_name, value=entry_value))
+        return EnumType(name=name, base=base, values=values)
+
     def _resolve_known(self, type_name: str) -> Type:
         normalized = normalize_type_name(type_name)
         if normalized in self._primitives:
             return self._primitives[normalized]
-        if normalized in self._types: # TODO Зачем разделять primitives и types? Пусть это будет один
+        if normalized in self._types:  # TODO: merge primitives and named types
             return self._types[normalized]
         raise ValueError(f"unknown type '{type_name}'")
 
@@ -502,3 +656,5 @@ class TypeRegistry:
                 for fld in typ.fields:
                     if isinstance(fld.type, StructType) and fld.type.name not in self._types:
                         raise ValueError(f"Struct '{typ.name}' references undefined struct '{fld.type.name}'")
+                    if isinstance(fld.type, EnumType) and fld.type.name not in self._types:
+                        raise ValueError(f"Struct '{typ.name}' references undefined enum '{fld.type.name}'")

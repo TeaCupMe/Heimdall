@@ -13,7 +13,10 @@
 namespace hm::{{ model.module_name }}::types {
 
 {% for typ in model.registry.named_types() %}
-{% if typ.__class__.__name__ in ['StructType', 'ArrayType'] %}
+{% if typ.__class__.__name__ == 'EnumType' %}
+{{ typ.cpp_enum_block() }}
+
+{% elif typ.__class__.__name__ in ['StructType', 'ArrayType'] %}
 {{ typ.cpp_struct_block() }}
 
 {% endif %}

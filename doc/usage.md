@@ -21,7 +21,7 @@ python generate.py generate \
   --yaml protocol/protocol.yaml \
   --lang cpp \          # cpp | c | python
   --output build/generated/protocol \
-  --handlers none       # none | stub (только для cpp)
+  --handlers none       # none | stub | object (только для cpp)
 
 # восстановить YAML из HPD blob
 python generate.py decode-hpd \
@@ -89,6 +89,16 @@ target_link_libraries(firmware PRIVATE heimdall_protocol)
 
 ## Обработчики
 
+Три режима для `--handlers` / `HANDLERS` (только `cpp`):
+
+| Режим | Что генерируется |
+|-------|------------------|
+| `none` | Свободные `handle()` — реализуете сами |
+| `stub` | Weak-заглушки `handle()` (удобно для прототипа) |
+| `object` | Абстрактный `Protocol` с virtual `handle` + `process`/`bind` |
+
+### `none` / `stub`
+
 При `HANDLERS none` реализуйте `handle()` сами:
 
 ```cpp
@@ -119,6 +129,25 @@ size_t n = hm::my_device::Protocol::process(in, in_len, out, sizeof(out));
 // отправить out[0..n) по UART/USB
 ```
 
+### `object` — устройство наследует Protocol
+
+Для IntroSatLib / HeimdallHub: класс устройства наследует сгенерированный `Protocol` и реализует virtual `handle`. Отдельный proxy `Handlers` не нужен.
+
+```cpp
+class AccelerometerV2 : public hm::accel::Protocol {
+public:
+    requests::Axes::Result handle(const requests::Axes&) override { /* ... */ }
+    commands::Init::Result handle(const commands::Init::Params&) override { /* ... */ }
+};
+
+AccelerometerV2 accel;
+hub.add_local(0x10, accel.bind());  // ProcessFn = size_t (*)(...)
+```
+
+`bind()` сохраняет `this` и возвращает static trampoline, совместимый с `heimdall_hub::ProcessFn`. Ограничение: один bound-instance на module (один endpoint ↔ один объект этого модуля).
+
+Пример: `examples/device-wrapper/`.
+
 ## Programmatic API
 
 ```python
@@ -138,6 +167,9 @@ cmake --build examples/minimal-firmware/build
 
 # HPD на хосте (без serial)
 python examples/descriptor-demo/run_demo.py
+
+# устройство наследует Protocol (handlers=object)
+python examples/device-wrapper/run_demo.py
 ```
 
 Подробнее: [идеи использования](usage-ideas.md), [архитектура](architecture.md).

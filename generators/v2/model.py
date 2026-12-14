@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from generators.v2 import hpd_wire
+
 from generators.v2.types import ResolvedField, TypeRegistry
 
-_RESERVED_DESCRIPTOR_CODES = frozenset({0xFE, 0xFF})
+_RESERVED_DESCRIPTOR_CODES = frozenset({hpd_wire.INFO_CODE, hpd_wire.CHUNK_CODE})
 
 
 @dataclass
@@ -94,7 +96,7 @@ class ProtocolModel:
     @property
     def max_request_frame_size(self) -> int:
         """code + params"""
-        return 1 + self.max_params_size
+        return max(1 + self.max_params_size, hpd_wire.CHUNK_REQUEST_SIZE)
 
     @property
     def max_reply_frame_size(self) -> int:
@@ -102,11 +104,10 @@ class ProtocolModel:
         # Application replies: [code][status][payload]
         app_reply = 2 + self.max_response_size
         # HPD Info: [code][status][size u32][crc u32][format u8] = 11
-        hpd_info_reply = 11
         # HPD Chunk needs room for header + at least a few payload bytes.
         # Keep the overall reply size at least large enough for Info;
         # chunk payload is then (max_reply - 7).
-        return max(app_reply, hpd_info_reply)
+        return max(app_reply, hpd_wire.INFO_REPLY_SIZE)
 
     @property
     def input_buffer_size(self) -> int:
@@ -146,7 +147,21 @@ def build_protocol_model(protocol: dict, command_code_start: int = 0) -> Protoco
     used_request_names: set[str] = set()
     used_command_names: set[str] = set()
 
-    for telem in telemetry:
+    entries = [*protocol.get("telemetry", []), *protocol.get("commands", [])]
+    pinned = {int(entry["code"]) for entry in entries if "code" in entry}
+
+    def allocate_code(entry: dict) -> int:
+        nonlocal next_auto_code
+        if "code" in entry:
+            code = int(entry["code"])
+        else:
+            while next_auto_code in pinned:
+                next_auto_code += 1
+            code = next_auto_code
+        next_auto_code = max(next_auto_code, code + 1)
+        return code
+
+    for telem, entry in zip(telemetry, protocol.get("telemetry", [])):
         if telem.name in used_request_names:
             raise ValueError(f"Duplicate telemetry name '{telem.name}'")
         description = telem.description or f"Запрос телеметрии {telem.name}"
@@ -155,7 +170,7 @@ def build_protocol_model(protocol: dict, command_code_start: int = 0) -> Protoco
         commands.append(
             ResolvedCommand(
                 name=telem.name,
-                code=next_auto_code,
+                code=allocate_code(entry),
                 description=description,
                 params=[],
                 response=list(telem.fields),
@@ -164,7 +179,6 @@ def build_protocol_model(protocol: dict, command_code_start: int = 0) -> Protoco
             )
         )
         used_request_names.add(telem.name)
-        next_auto_code += 1
 
     for entry in protocol.get("commands", []):
         if "name" not in entry:
@@ -172,12 +186,10 @@ def build_protocol_model(protocol: dict, command_code_start: int = 0) -> Protoco
         name = entry["name"]
         if name in used_command_names:
             raise ValueError(f"Duplicate command name '{name}'")
-        code = entry.get("code", next_auto_code)
-        next_auto_code = max(next_auto_code, int(code) + 1)
         commands.append(
             ResolvedCommand(
                 name=name,
-                code=int(code),
+                code=allocate_code(entry),
                 description=entry.get("description", ""),
                 params=_resolve_fields(registry, entry.get("params"), f"command.{name}.params"),
                 response=_resolve_fields(registry, entry.get("response"), f"command.{name}.response"),

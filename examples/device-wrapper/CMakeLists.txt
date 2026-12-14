@@ -1,0 +1,18 @@
+cmake_minimum_required(VERSION 3.16)
+project(device_wrapper_demo LANGUAGES CXX)
+
+set(HEIMDALL_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../..")
+list(APPEND CMAKE_MODULE_PATH "${HEIMDALL_ROOT}/cmake")
+include(Heimdall)
+
+heimdall_generate(
+    YAML        ${CMAKE_CURRENT_SOURCE_DIR}/protocol/protocol.yaml
+    OUTPUT_DIR  ${CMAKE_CURRENT_BINARY_DIR}/generated/protocol
+    LANG        cpp
+    HANDLERS    object
+    MIN_VERSION 0.2.0
+    CXX_STANDARD 17
+)
+
+add_executable(device_wrapper_demo src/main.cpp)
+target_link_libraries(device_wrapper_demo PRIVATE heimdall_protocol)
